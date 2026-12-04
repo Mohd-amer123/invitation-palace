@@ -186,10 +186,10 @@ router.post('/', (req, res) => {
     whatsapp_account_id
   } = req.body;
 
-  if (!customer_id || !event_name || !host_name || !event_date || !event_time || !venue_name || !venue_address) {
+  if (!customer_id || !event_name || !host_name || !event_date || !event_time || !venue_name || !venue_address || !digital_card_link || !String(digital_card_link).trim()) {
     return res.status(400).json({
       success: false,
-      error: 'Please fill all required fields: Customer, Event Name, Host Name, Event Date, Event Time, Venue Name and Venue Address.'
+      error: 'Please fill all required fields: Customer, Event Name, Host Name, Event Date, Event Time, Venue Name, Digital Invitation Card Link and Venue Address.'
     });
   }
 
@@ -273,6 +273,10 @@ router.put('/:id', (req, res) => {
   const currentEvent = db.prepare('SELECT * FROM events WHERE id = ?').get(eventId);
   if (!currentEvent) {
     return res.status(404).json({ success: false, error: 'Event not found.' });
+  }
+
+  if (digital_card_link !== undefined && !String(digital_card_link).trim()) {
+    return res.status(400).json({ success: false, error: 'Digital Invitation Card Link is required.' });
   }
 
   const dateChanged = currentEvent.event_date !== event_date || currentEvent.event_time !== event_time;
