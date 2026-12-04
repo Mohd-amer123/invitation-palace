@@ -2101,5 +2101,91 @@ i.fa-brands {
   transform: scale(1.1);
 }
 
+/* ==============================================================
+   Event Category Quick-Add Control
+   ============================================================== */
+.category-select-group .form-select {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.btn-add-category {
+  background: linear-gradient(135deg, #fdf8ee 0%, #f6ebd4 100%);
+  color: var(--palace-burgundy);
+  border: 1px solid #ced4da;
+  border-left: none;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.22s ease;
+}
+
+.btn-add-category i {
+  transition: transform 0.22s ease;
+  font-size: 14px;
+}
+
+.btn-add-category:hover {
+  background: linear-gradient(135deg, var(--palace-gold-light) 0%, var(--palace-gold) 100%);
+  color: var(--palace-burgundy-dark);
+  border-color: var(--palace-gold);
+}
+
+.btn-add-category:hover i {
+  transform: scale(1.15);
+}
+
+.btn-add-category.is-open {
+  background: var(--palace-burgundy);
+  color: #ffffff;
+  border-color: var(--palace-burgundy);
+}
+
+.btn-add-category.is-open i {
+  transform: rotate(45deg);
+}
+
+.add-category-card {
+  background: linear-gradient(135deg, #fffdf8 0%, #faf3e3 100%);
+  border: 1px solid var(--palace-gold-light);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 4px 12px rgba(107, 23, 36, 0.06);
+  animation: categorySlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.add-category-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--palace-burgundy);
+  letter-spacing: 0.2px;
+}
+
+.add-category-label i {
+  color: var(--palace-gold-dark);
+}
+
+.add-category-input {
+  border-color: #e2d5b8;
+  background-color: #ffffff;
+}
+
+.add-category-input:focus {
+  border-color: var(--palace-gold);
+  box-shadow: 0 0 0 0.2rem rgba(197, 160, 89, 0.22);
+}
+
+@keyframes categorySlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 
 

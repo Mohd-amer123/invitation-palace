@@ -1738,21 +1738,27 @@
               </div>
               <div class="col-md-6">
                 <label class="form-label">Event Category <span class="text-danger">*</span></label>
-                <div class="input-group">
+                <div class="input-group category-select-group">
                   <select class="form-select" id="eventCategorySelect" required>
                     <!-- Populated from categories -->
                   </select>
-                  <button type="button" class="btn btn-outline-secondary" id="toggleAddCategoryBtn" onclick="toggleAddCategoryBox()" title="Add New Category">
+                  <button type="button" class="btn btn-add-category" id="toggleAddCategoryBtn" onclick="toggleAddCategoryBox()" title="Add New Category">
                     <i class="fa-solid fa-plus"></i>
                   </button>
                 </div>
-                <div id="addCategoryBox" class="mt-2 d-none">
+                <div id="addCategoryBox" class="add-category-card mt-2 d-none">
+                  <div class="d-flex align-items-center justify-content-between mb-1">
+                    <span class="add-category-label">
+                      <i class="fa-solid fa-sparkles me-1"></i>New Event Category
+                    </span>
+                    <small class="text-muted" style="font-size: 11px;">Press Enter to save</small>
+                  </div>
                   <div class="input-group input-group-sm">
-                    <input type="text" class="form-control" id="newEventCategoryInput" placeholder="Type new category name..." maxlength="80">
-                    <button type="button" class="btn btn-palace" id="saveNewCategoryBtn" onclick="saveNewEventCategory()">
+                    <input type="text" class="form-control add-category-input" id="newEventCategoryInput" placeholder="e.g. Sangeet, Mehendi, Haldi..." maxlength="80">
+                    <button type="button" class="btn btn-palace px-3" id="saveNewCategoryBtn" onclick="saveNewEventCategory()">
                       <i class="fa-solid fa-check me-1"></i>Save
                     </button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="toggleAddCategoryBox(false)" title="Cancel">
+                    <button type="button" class="btn btn-light border text-muted" onclick="toggleAddCategoryBox(false)" title="Cancel">
                       <i class="fa-solid fa-xmark"></i>
                     </button>
                   </div>

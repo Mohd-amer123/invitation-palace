@@ -732,17 +732,26 @@ async function ensureEventCategoriesLoaded(selectedFormValue = null) {
 function toggleAddCategoryBox(forceState) {
   const box = document.getElementById('addCategoryBox');
   const input = document.getElementById('newEventCategoryInput');
+  const btn = document.getElementById('toggleAddCategoryBtn');
   if (!box) return;
 
   const shouldShow = typeof forceState === 'boolean' ? forceState : box.classList.contains('d-none');
   if (shouldShow) {
     box.classList.remove('d-none');
+    if (btn) {
+      btn.classList.add('is-open');
+      btn.title = 'Close';
+    }
     if (input) {
       input.value = '';
       input.focus();
     }
   } else {
     box.classList.add('d-none');
+    if (btn) {
+      btn.classList.remove('is-open');
+      btn.title = 'Add New Category';
+    }
     if (input) input.value = '';
   }
 }
