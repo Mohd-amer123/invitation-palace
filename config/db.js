@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { hashPassword } = require('../utils/security');
+const { EVENT_CATEGORIES } = require('./constants');
 
 const DB_DIR = path.join(__dirname, '..', 'database');
 const DB_PATH = path.join(DB_DIR, 'invitation_palace.db');
@@ -234,6 +235,13 @@ function initDb() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS event_categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT UNIQUE NOT NULL,
+      is_default INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE INDEX IF NOT EXISTS idx_customers_mobile ON customers(mobile);
     CREATE INDEX IF NOT EXISTS idx_events_date ON events(event_date);
     CREATE INDEX IF NOT EXISTS idx_events_customer ON events(customer_id);
@@ -395,6 +403,22 @@ THE INVITATION PALACE`
     }
   } catch (e) {
     console.error('[Database] WhatsApp account seed error:', e.message);
+  }
+
+  // Seed default event categories
+  try {
+    const insertCat = db.prepare(`
+      INSERT OR IGNORE INTO event_categories (name, is_default)
+      VALUES (?, 1)
+    `);
+    const seedCategoriesTx = db.transaction((categories) => {
+      for (const cat of categories) {
+        insertCat.run(cat);
+      }
+    });
+    seedCategoriesTx(EVENT_CATEGORIES);
+  } catch (e) {
+    console.error('[Database] Event categories seed error:', e.message);
   }
 
   console.log('[Database] SQLite initialized successfully at:', DB_PATH);

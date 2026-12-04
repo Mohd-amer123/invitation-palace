@@ -516,14 +516,9 @@ async function loadEvents() {
     const res = await fetch(url);
     const data = await res.json();
 
-    // Populate category dropdown if needed
-    if (data.categories && document.getElementById('eventCategoryFilter').children.length <= 1) {
-      const filterSelect = document.getElementById('eventCategoryFilter');
-      const formSelect = document.getElementById('eventCategorySelect');
-      data.categories.forEach(cat => {
-        filterSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
-        formSelect.innerHTML += `<option value="${cat}">${cat}</option>`;
-      });
+    // Populate category dropdowns
+    if (data.categories) {
+      populateEventCategoryDropdowns(data.categories);
     }
 
     // Update Quick Overview Metric Chips
@@ -694,13 +689,109 @@ async function populateEventSelect(targetSelectId, selectedVal = null, defaultLa
   }
 }
 
+function populateEventCategoryDropdowns(categories, selectedFormValue = null) {
+  if (!Array.isArray(categories)) return;
+
+  const filterSelect = document.getElementById('eventCategoryFilter');
+  if (filterSelect) {
+    const currentFilter = filterSelect.value || 'All';
+    filterSelect.innerHTML = '<option value="All">All Categories</option>' +
+      categories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
+    if (currentFilter === 'All' || categories.includes(currentFilter)) {
+      filterSelect.value = currentFilter;
+    }
+  }
+
+  const formSelect = document.getElementById('eventCategorySelect');
+  if (formSelect) {
+    const currentFormVal = selectedFormValue !== null ? selectedFormValue : formSelect.value;
+    formSelect.innerHTML = categories.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
+    if (currentFormVal && categories.includes(currentFormVal)) {
+      formSelect.value = currentFormVal;
+    }
+  }
+}
+
+async function ensureEventCategoriesLoaded(selectedFormValue = null) {
+  const formSelect = document.getElementById('eventCategorySelect');
+  if (formSelect && formSelect.options.length > 0) {
+    if (selectedFormValue) formSelect.value = selectedFormValue;
+    return;
+  }
+  try {
+    const res = await fetch('/api/events/categories');
+    const data = await res.json();
+    if (data.success && data.categories) {
+      populateEventCategoryDropdowns(data.categories, selectedFormValue);
+    }
+  } catch (err) {
+    console.error('Error loading event categories:', err);
+  }
+}
+
+function toggleAddCategoryBox(forceState) {
+  const box = document.getElementById('addCategoryBox');
+  const input = document.getElementById('newEventCategoryInput');
+  if (!box) return;
+
+  const shouldShow = typeof forceState === 'boolean' ? forceState : box.classList.contains('d-none');
+  if (shouldShow) {
+    box.classList.remove('d-none');
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+  } else {
+    box.classList.add('d-none');
+    if (input) input.value = '';
+  }
+}
+
+async function saveNewEventCategory() {
+  const input = document.getElementById('newEventCategoryInput');
+  const saveBtn = document.getElementById('saveNewCategoryBtn');
+  if (!input) return;
+
+  const name = input.value.trim();
+  if (!name) {
+    showToast('Please enter a category name.', 'warning');
+    input.focus();
+    return;
+  }
+
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    const res = await fetch('/api/events/categories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      populateEventCategoryDropdowns(data.categories, data.category);
+      toggleAddCategoryBox(false);
+      showToast(data.message || 'Category added successfully.', 'success');
+    } else {
+      showToast(data.error || 'Failed to add category.', 'error');
+      input.focus();
+    }
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
 async function openAddEventModal() {
   document.getElementById('eventModalTitle').textContent = 'Create New Event';
   document.getElementById('eventIdInput').value = '';
   document.getElementById('eventForm').reset();
+  toggleAddCategoryBox(false);
   document.getElementById('eventReminderDaysInput').value = '7,3,1';
   document.getElementById('eventReminderTimeInput').value = '10:00';
   if (document.getElementById('eventDigitalCardLinkInput')) document.getElementById('eventDigitalCardLinkInput').value = '';
+  await ensureEventCategoriesLoaded();
   await populateCustomerSelect('eventCustomerSelect');
   await populateEventWhatsAppSelect();
   const modal = new bootstrap.Modal(document.getElementById('eventModal'));
@@ -716,10 +807,16 @@ async function openEditEventModal(id) {
     const e = data.event;
     document.getElementById('eventModalTitle').textContent = 'Edit Event Details';
     document.getElementById('eventIdInput').value = e.id;
+    toggleAddCategoryBox(false);
+    await ensureEventCategoriesLoaded(e.event_category);
     await populateCustomerSelect('eventCustomerSelect', e.customer_id);
     await populateEventWhatsAppSelect(e.whatsapp_account_id || null);
 
-    document.getElementById('eventCategorySelect').value = e.event_category;
+    const catSelect = document.getElementById('eventCategorySelect');
+    if (e.event_category && !Array.from(catSelect.options).some(opt => opt.value === e.event_category)) {
+      catSelect.innerHTML += `<option value="${escapeHtml(e.event_category)}">${escapeHtml(e.event_category)}</option>`;
+    }
+    catSelect.value = e.event_category;
     document.getElementById('eventNameInput').value = e.event_name;
     document.getElementById('eventHostNameInput').value = e.host_name;
     document.getElementById('eventDateInput').value = e.event_date;
@@ -2318,6 +2415,17 @@ function setupEventListeners() {
       }
     } catch (err) {
       showToast('Error: ' + err.message, 'error');
+    }
+  });
+
+  // New Event Category inline input keyboard support
+  document.getElementById('newEventCategoryInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      saveNewEventCategory();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      toggleAddCategoryBox(false);
     }
   });
 

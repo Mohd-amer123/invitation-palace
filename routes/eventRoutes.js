@@ -12,6 +12,18 @@ const { generateRemindersForEvent, handleEventReschedule, refreshEventReminders,
 
 router.use(requireAuth);
 
+function getEventCategories(db) {
+  try {
+    const rows = db.prepare('SELECT name FROM event_categories ORDER BY id ASC').all();
+    if (rows && rows.length > 0) {
+      return rows.map(r => r.name);
+    }
+  } catch (err) {
+    // Fallback to constants if table is not yet initialized
+  }
+  return EVENT_CATEGORIES;
+}
+
 // GET /api/events - List events with filters
 router.get('/', (req, res) => {
   const db = getDb();
@@ -62,7 +74,48 @@ router.get('/', (req, res) => {
   query += ` ORDER BY e.event_date ASC`;
 
   const events = db.prepare(query).all(...params);
-  res.json({ success: true, events, categories: EVENT_CATEGORIES });
+  res.json({ success: true, events, categories: getEventCategories(db) });
+});
+
+// GET /api/events/categories - List all event categories
+router.get('/categories', (req, res) => {
+  const db = getDb();
+  res.json({ success: true, categories: getEventCategories(db) });
+});
+
+// POST /api/events/categories - Create a new custom event category
+router.post('/categories', (req, res) => {
+  const db = getDb();
+  const rawName = req.body && req.body.name;
+  const trimmedName = rawName ? String(rawName).trim() : '';
+
+  if (!trimmedName) {
+    return res.status(400).json({ success: false, error: 'Category name is required.' });
+  }
+  if (trimmedName.length > 80) {
+    return res.status(400).json({ success: false, error: 'Category name must be 80 characters or fewer.' });
+  }
+
+  try {
+    const existing = db.prepare('SELECT name FROM event_categories WHERE LOWER(name) = LOWER(?)').get(trimmedName);
+    if (existing) {
+      return res.status(400).json({
+        success: false,
+        error: `Category "${existing.name}" already exists.`
+      });
+    }
+
+    db.prepare('INSERT INTO event_categories (name, is_default) VALUES (?, 0)').run(trimmedName);
+    return res.json({
+      success: true,
+      category: trimmedName,
+      categories: getEventCategories(db),
+      message: `Category "${trimmedName}" added successfully.`
+    });
+  } catch (err) {
+    console.error('[Event Category Create Error]', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // GET /api/events/:id - Event details + guests + reminders

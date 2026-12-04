@@ -1738,9 +1738,25 @@
               </div>
               <div class="col-md-6">
                 <label class="form-label">Event Category <span class="text-danger">*</span></label>
-                <select class="form-select" id="eventCategorySelect" required>
-                  <!-- Populated from constants -->
-                </select>
+                <div class="input-group">
+                  <select class="form-select" id="eventCategorySelect" required>
+                    <!-- Populated from categories -->
+                  </select>
+                  <button type="button" class="btn btn-outline-secondary" id="toggleAddCategoryBtn" onclick="toggleAddCategoryBox()" title="Add New Category">
+                    <i class="fa-solid fa-plus"></i>
+                  </button>
+                </div>
+                <div id="addCategoryBox" class="mt-2 d-none">
+                  <div class="input-group input-group-sm">
+                    <input type="text" class="form-control" id="newEventCategoryInput" placeholder="Type new category name..." maxlength="80">
+                    <button type="button" class="btn btn-palace" id="saveNewCategoryBtn" onclick="saveNewEventCategory()">
+                      <i class="fa-solid fa-check me-1"></i>Save
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="toggleAddCategoryBox(false)" title="Cancel">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div class="col-md-6">
