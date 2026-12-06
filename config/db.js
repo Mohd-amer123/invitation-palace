@@ -417,6 +417,7 @@ THE INVITATION PALACE`
       }
     });
     seedCategoriesTx(EVENT_CATEGORIES);
+    db.prepare(`DELETE FROM event_categories WHERE name = 'Other' AND is_default = 1`).run();
   } catch (e) {
     console.error('[Database] Event categories seed error:', e.message);
   }

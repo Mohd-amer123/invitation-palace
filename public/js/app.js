@@ -729,31 +729,13 @@ async function ensureEventCategoriesLoaded(selectedFormValue = null) {
   }
 }
 
-function toggleAddCategoryBox(forceState) {
-  const box = document.getElementById('addCategoryBox');
+function openAddCategoryModal() {
+  const modalEl = document.getElementById('addCategoryModal');
   const input = document.getElementById('newEventCategoryInput');
-  const btn = document.getElementById('toggleAddCategoryBtn');
-  if (!box) return;
-
-  const shouldShow = typeof forceState === 'boolean' ? forceState : box.classList.contains('d-none');
-  if (shouldShow) {
-    box.classList.remove('d-none');
-    if (btn) {
-      btn.classList.add('is-open');
-      btn.title = 'Close';
-    }
-    if (input) {
-      input.value = '';
-      input.focus();
-    }
-  } else {
-    box.classList.add('d-none');
-    if (btn) {
-      btn.classList.remove('is-open');
-      btn.title = 'Add New Category';
-    }
-    if (input) input.value = '';
-  }
+  if (!modalEl) return;
+  if (input) input.value = '';
+  const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  modal.show();
 }
 
 async function saveNewEventCategory() {
@@ -779,7 +761,10 @@ async function saveNewEventCategory() {
 
     if (data.success) {
       populateEventCategoryDropdowns(data.categories, data.category);
-      toggleAddCategoryBox(false);
+      const modalEl = document.getElementById('addCategoryModal');
+      if (modalEl) {
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+      }
       showToast(data.message || 'Category added successfully.', 'success');
     } else {
       showToast(data.error || 'Failed to add category.', 'error');
@@ -796,7 +781,6 @@ async function openAddEventModal() {
   document.getElementById('eventModalTitle').textContent = 'Create New Event';
   document.getElementById('eventIdInput').value = '';
   document.getElementById('eventForm').reset();
-  toggleAddCategoryBox(false);
   document.getElementById('eventReminderDaysInput').value = '7,3,1';
   document.getElementById('eventReminderTimeInput').value = '10:00';
   if (document.getElementById('eventDigitalCardLinkInput')) document.getElementById('eventDigitalCardLinkInput').value = '';
@@ -816,7 +800,6 @@ async function openEditEventModal(id) {
     const e = data.event;
     document.getElementById('eventModalTitle').textContent = 'Edit Event Details';
     document.getElementById('eventIdInput').value = e.id;
-    toggleAddCategoryBox(false);
     await ensureEventCategoriesLoaded(e.event_category);
     await populateCustomerSelect('eventCustomerSelect', e.customer_id);
     await populateEventWhatsAppSelect(e.whatsapp_account_id || null);
@@ -2427,15 +2410,27 @@ function setupEventListeners() {
     }
   });
 
-  // New Event Category inline input keyboard support
-  document.getElementById('newEventCategoryInput')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      saveNewEventCategory();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      toggleAddCategoryBox(false);
-    }
+  // Add Event Category Modal Form Submit & Focus/Scroll Handling
+  const addCategoryModalEl = document.getElementById('addCategoryModal');
+  if (addCategoryModalEl) {
+    addCategoryModalEl.addEventListener('shown.bs.modal', () => {
+      // Ensure backdrop sits above #eventModal
+      const backdrops = document.querySelectorAll('.modal-backdrop');
+      if (backdrops.length > 1) {
+        backdrops[backdrops.length - 1].style.zIndex = '1060';
+      }
+      document.getElementById('newEventCategoryInput')?.focus();
+    });
+    addCategoryModalEl.addEventListener('hidden.bs.modal', () => {
+      if (document.getElementById('eventModal')?.classList.contains('show')) {
+        document.body.classList.add('modal-open');
+      }
+    });
+  }
+
+  document.getElementById('addCategoryForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveNewEventCategory();
   });
 
   // Event Form Submit

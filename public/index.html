@@ -1737,29 +1737,15 @@
                 </select>
               </div>
               <div class="col-md-6">
-                <label class="form-label">Event Category <span class="text-danger">*</span></label>
-                <div class="input-group category-select-group">
-                  <select class="form-select" id="eventCategorySelect" required>
-                    <!-- Populated from categories -->
-                  </select>
-                  <button type="button" class="btn btn-add-category" id="toggleAddCategoryBtn" onclick="toggleAddCategoryBox()" title="Add New Category">
-                    <i class="fa-solid fa-plus"></i>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <label class="form-label mb-0">Event Category <span class="text-danger">*</span></label>
+                  <button type="button" class="btn btn-link p-0 text-decoration-none add-new-category-link" id="openAddCategoryModalBtn" onclick="openAddCategoryModal()">
+                    <i class="fa-solid fa-plus me-1"></i>New
                   </button>
                 </div>
-                <div id="addCategoryBox" class="add-category-card mt-2 d-none">
-                  <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="add-category-label">
-                      <i class="fa-solid fa-sparkles me-1"></i>New Event Category
-                    </span>
-                    <small class="text-muted" style="font-size: 11px;">Press Enter to save</small>
-                  </div>
-                  <div class="input-group input-group-sm">
-                    <input type="text" class="form-control add-category-input" id="newEventCategoryInput" placeholder="e.g. Sangeet, Mehendi, Haldi..." maxlength="80">
-                    <button type="button" class="btn btn-palace px-3" id="saveNewCategoryBtn" onclick="saveNewEventCategory()">
-                      <i class="fa-solid fa-check me-1"></i>Save
-                    </button>
-                  </div>
-                </div>
+                <select class="form-select" id="eventCategorySelect" required>
+                  <!-- Populated from categories -->
+                </select>
               </div>
 
               <div class="col-md-6">
@@ -1841,6 +1827,32 @@
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
             <button type="submit" class="btn btn-palace">Save Event</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add New Event Category -->
+  <div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fs-6 fw-bold">
+            <i class="fa-solid fa-tag text-palace me-2"></i>Add Event Category
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="addCategoryForm">
+          <div class="modal-body">
+            <label class="form-label" for="newEventCategoryInput">Category Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="newEventCategoryInput" placeholder="e.g. Sangeet, Mehendi, Haldi..." maxlength="80" required>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-palace btn-sm px-3" id="saveNewCategoryBtn">
+              <i class="fa-solid fa-check me-1"></i>Save
+            </button>
           </div>
         </form>
       </div>
