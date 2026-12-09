@@ -100,9 +100,13 @@ router.get('/client-session/:token', async (req, res) => {
         // Initialize fresh socket session
         await initializeAccountSession(newAccountId, true);
         sessionStatus = getAccountSessionStatus(newAccountId);
-      } else if (!sessionStatus.qrDataUrl || sessionStatus.status === 'DISCONNECTED') {
-        initializeAccountSession(tokenRecord.account_id).catch(() => {});
+      } else if (!sessionStatus.qrDataUrl && sessionStatus.status !== 'CONNECTING') {
+        initializeAccountSession(tokenRecord.account_id, sessionStatus.status === 'DISCONNECTED').catch(() => {});
       }
+    } else if (!isConnected && !sessionStatus.qrDataUrl && sessionStatus.status !== 'CONNECTING') {
+      // Token was previously marked CONNECTED, but the live session is currently disconnected;
+      // initialize the session so the QR scanner loads instead of spinning indefinitely.
+      initializeAccountSession(tokenRecord.account_id, true).catch(() => {});
     }
 
     // Wait for QR code to be generated so client gets it on initial page load
@@ -264,6 +268,11 @@ router.get('/client-session/:token/poll-status', (req, res) => {
 
     const sessionStatus = getAccountSessionStatus(tokenRecord.account_id);
     const isConnected = sessionStatus.status === 'CONNECTED';
+
+    // If session is disconnected while client is actively polling, restart QR generation automatically
+    if (!isConnected && sessionStatus.status === 'DISCONNECTED') {
+      initializeAccountSession(tokenRecord.account_id, false).catch(() => {});
+    }
 
     // If connected and token still pending, update token status
     if (isConnected && tokenRecord.status === 'PENDING') {
@@ -492,10 +501,24 @@ router.post('/accounts/:id/connect', async (req, res) => {
   const force = req.body.force === true;
 
   try {
-    const result = await initializeAccountSession(accountId, force);
+    let result = await initializeAccountSession(accountId, force);
+    if (result && result.success === false) {
+      return res.status(400).json(result);
+    }
+
+    // Wait briefly for QR code or connection so UI gets it immediately
+    let status = getAccountSessionStatus(accountId);
+    if (status.status !== 'CONNECTED' && !status.qrDataUrl) {
+      for (let i = 0; i < 15; i++) {
+        await new Promise(r => setTimeout(r, 400));
+        status = getAccountSessionStatus(accountId);
+        if (status.qrDataUrl || status.status === 'CONNECTED') break;
+      }
+    }
+
     res.json({
       success: true,
-      ...result
+      ...status
     });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

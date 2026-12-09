@@ -2773,6 +2773,14 @@ async function pollActiveAccountStatus(accountId) {
       qrImg.style.display = 'inline-block';
       badge.className = 'badge bg-warning text-dark';
       badge.innerHTML = '<i class="fa-solid fa-qrcode me-1"></i> Waiting for Phone Scan';
+    } else if (data.status === 'CONNECTING') {
+      connBox.style.display = 'none';
+      idleBox.style.display = 'none';
+      qrBox.style.display = 'block';
+      document.getElementById('waQrImage').style.display = 'none';
+      document.getElementById('waQrLoading').style.display = 'block';
+      badge.className = 'badge bg-info text-dark';
+      badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Generating QR...';
     } else {
       connBox.style.display = 'none';
       qrBox.style.display = 'none';

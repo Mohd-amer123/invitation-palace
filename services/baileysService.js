@@ -19,6 +19,28 @@ if (!fs.existsSync(BASE_AUTH_DIR)) {
 // Map of in-memory active sessions: accountId -> sessionState
 const activeSessions = new Map();
 
+// Cached WhatsApp Web version to avoid 405 connection rejections from stale hardcoded versions
+let cachedWaVersion = null;
+let cachedWaVersionAt = 0;
+const WA_VERSION_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+async function getLatestWaVersion(fetchLatestBaileysVersion, fallbackVersion) {
+  if (cachedWaVersion && (Date.now() - cachedWaVersionAt) < WA_VERSION_TTL_MS) {
+    return cachedWaVersion;
+  }
+  try {
+    const { version } = await fetchLatestBaileysVersion();
+    if (Array.isArray(version) && version.length === 3) {
+      cachedWaVersion = version;
+      cachedWaVersionAt = Date.now();
+      return version;
+    }
+  } catch (e) {
+    console.warn('[WhatsApp Multi-Device] Failed to fetch latest WA Web version, using fallback:', e.message);
+  }
+  return fallbackVersion;
+}
+
 // Pino-compatible silent logger
 const pinoLogger = {
   level: 'silent',
@@ -83,16 +105,43 @@ async function initializeAccountSession(accountId, forceRestart = false) {
     return { status: session.connectionStatus, qr: session.qrDataUrl };
   }
 
+  // Clean up any existing socket and stale QR/pairing state before (re)starting
+  if (session.reconnectTimer) {
+    clearTimeout(session.reconnectTimer);
+    session.reconnectTimer = null;
+  }
+  if (session.sock) {
+    try {
+      session.sock.ev.removeAllListeners();
+      session.sock.end();
+    } catch (e) {}
+    session.sock = null;
+  }
+  if (forceRestart) {
+    session.currentQR = null;
+    session.qrDataUrl = null;
+    session.pairingCode = null;
+  }
+
   session.isInitializing = true;
   session.connectionStatus = 'CONNECTING';
 
   const folderPath = getAccountFolder(account.auth_folder);
 
   try {
-    const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
+    const {
+      default: makeWASocket,
+      useMultiFileAuthState,
+      DisconnectReason,
+      Browsers,
+      fetchLatestBaileysVersion,
+      DEFAULT_CONNECTION_CONFIG
+    } = require('@whiskeysockets/baileys');
     const { state, saveCreds } = await useMultiFileAuthState(folderPath);
+    const version = await getLatestWaVersion(fetchLatestBaileysVersion, DEFAULT_CONNECTION_CONFIG.version);
 
     session.sock = makeWASocket({
+      version,
       auth: state,
       printQRInTerminal: false,
       logger: pinoLogger,
@@ -118,6 +167,10 @@ async function initializeAccountSession(accountId, forceRestart = false) {
 
       if (connection === 'close') {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
+        if (statusCode === 405) {
+          cachedWaVersion = null;
+          cachedWaVersionAt = 0;
+        }
         const shouldReconnect = statusCode !== DisconnectReason.loggedOut && statusCode !== 408 && statusCode !== 401;
 
         console.log(`[WhatsApp Multi-Device] Account #${accountId} (${account.account_name}) closed. Code: ${statusCode}. Reconnecting: ${shouldReconnect}`);
@@ -144,7 +197,10 @@ async function initializeAccountSession(accountId, forceRestart = false) {
             }
           } catch (e) {}
         } else if (shouldReconnect) {
-          setTimeout(() => initializeAccountSession(accountId, true), 3000);
+          session.reconnectTimer = setTimeout(() => {
+            session.reconnectTimer = null;
+            initializeAccountSession(accountId, true);
+          }, 3000);
         }
       } else if (connection === 'open') {
         session.connectionStatus = 'CONNECTED';
