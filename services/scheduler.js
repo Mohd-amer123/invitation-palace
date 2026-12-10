@@ -162,6 +162,8 @@ async function checkAndProcessReminders() {
           digital_card_link: item.digital_card_link,
           business_name: businessName,
           timeZone: timezoneSetting,
+          days_left: item.stage_days,
+          scheduled_date: currentDate,
           sendDate: timestamp
         };
 
@@ -334,6 +336,8 @@ async function runAutomatedBatchQueue() {
         digital_card_link: item.digital_card_link,
         business_name: businessName,
         timeZone: timezoneSetting,
+        days_left: item.stage_days,
+        scheduled_date: currentDate,
         sendDate: timestamp
       };
 

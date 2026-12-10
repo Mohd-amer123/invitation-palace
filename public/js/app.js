@@ -817,7 +817,6 @@ async function openEditEventModal(id) {
     document.getElementById('eventVenueAddressInput').value = e.venue_address;
     document.getElementById('eventMapsLinkInput').value = e.maps_link || '';
     if (document.getElementById('eventDigitalCardLinkInput')) document.getElementById('eventDigitalCardLinkInput').value = e.digital_card_link || '';
-    document.getElementById('eventReminderDaysInput').value = e.reminder_days || '7,3,1';
     document.getElementById('eventReminderTimeInput').value = e.reminder_time || '10:00';
     document.getElementById('eventDescInput').value = e.description || '';
 
@@ -2451,7 +2450,7 @@ function setupEventListeners() {
       venue_address: document.getElementById('eventVenueAddressInput').value,
       maps_link: document.getElementById('eventMapsLinkInput').value,
       digital_card_link: document.getElementById('eventDigitalCardLinkInput') ? document.getElementById('eventDigitalCardLinkInput').value.trim() : null,
-      reminder_days: document.getElementById('eventReminderDaysInput').value,
+      reminder_days: 'auto',
       reminder_time: document.getElementById('eventReminderTimeInput').value,
       description: document.getElementById('eventDescInput').value
     };

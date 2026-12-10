@@ -27,6 +27,29 @@ function formatDisplayDate(dateStr) {
 }
 
 /**
+ * Compute whole days left between referenceDateStr (YYYY-MM-DD) and eventDateStr (YYYY-MM-DD)
+ */
+function calculateDaysLeft(eventDateStr, referenceDateStr = null, timeZone = 'Asia/Kolkata') {
+  if (!eventDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(eventDateStr)) return null;
+  const refStr = (referenceDateStr && /^\d{4}-\d{2}-\d{2}$/.test(referenceDateStr))
+    ? referenceDateStr
+    : new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+
+  const [ey, em, ed] = eventDateStr.split('-').map(Number);
+  const [ry, rm, rd] = refStr.split('-').map(Number);
+  const eventUtc = Date.UTC(ey, em - 1, ed);
+  const refUtc = Date.UTC(ry, rm - 1, rd);
+  return Math.max(0, Math.round((eventUtc - refUtc) / 86400000));
+}
+
+function formatDaysLeftText(daysLeft) {
+  if (daysLeft === null || daysLeft === undefined || isNaN(daysLeft)) return '';
+  if (daysLeft === 0) return 'happening today!';
+  if (daysLeft === 1) return 'happening tomorrow (1 day left)!';
+  return `only ${daysLeft} days left!`;
+}
+
+/**
  * Render a template string with given context
  */
 function renderTemplate(templateText, context = {}) {
@@ -38,6 +61,11 @@ function renderTemplate(templateText, context = {}) {
 
   const formattedDate = formatDisplayDate(context.event_date);
   const guestName = (context.guest_name && context.guest_name.trim() !== 'Guest') ? context.guest_name.trim() : '';
+
+  const daysLeft = (context.days_left !== undefined && context.days_left !== null && !isNaN(Number(context.days_left)))
+    ? Math.max(0, Math.round(Number(context.days_left)))
+    : calculateDaysLeft(context.event_date, context.scheduled_date || null, timeZone);
+  const daysLeftText = formatDaysLeftText(daysLeft);
 
   const variables = {
     '{{time_greeting}}': timeGreeting,
@@ -51,7 +79,9 @@ function renderTemplate(templateText, context = {}) {
     '{{maps_link}}': (context.maps_link || '').trim(),
     '{{digital_card_link}}': (context.digital_card_link || context.card_link || '').trim(),
     '{{card_link}}': (context.digital_card_link || context.card_link || '').trim(),
-    '{{business_name}}': (context.business_name || 'THE INVITATION PALACE').trim()
+    '{{business_name}}': (context.business_name || 'THE INVITATION PALACE').trim(),
+    '{{days_left}}': daysLeft !== null ? String(daysLeft) : '',
+    '{{days_left_text}}': daysLeftText
   };
 
   let rendered = templateText;
@@ -125,6 +155,7 @@ function getSamplePreview(templateText, stageDays = 7) {
     digital_card_link: 'https://theinvitationpalace.com/card/farhan-amina-wedding',
     business_name: 'THE INVITATION PALACE',
     timeZone: 'Asia/Kolkata',
+    days_left: stageDays,
     sendDate: new Date()
   };
 
@@ -134,5 +165,6 @@ function getSamplePreview(templateText, stageDays = 7) {
 module.exports = {
   renderTemplate,
   getSamplePreview,
-  formatDisplayDate
+  formatDisplayDate,
+  calculateDaysLeft
 };

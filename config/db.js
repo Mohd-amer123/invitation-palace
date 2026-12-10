@@ -311,6 +311,8 @@ function initDb() {
       stage_name: '7-Day Reminder',
       template_text: `{{time_greeting}},
 
+Countdown: {{days_left_text}}
+
 We are delighted to remind you about the upcoming {{event_name}} hosted by {{host_name}}.
 
 Date: {{event_date}}
@@ -329,7 +331,7 @@ THE INVITATION PALACE`
       stage_name: '3-Day Reminder',
       template_text: `{{time_greeting}},
 
-Just 3 days to go!
+Countdown: {{days_left_text}}
 
 A friendly reminder about {{host_name}}'s upcoming {{event_name}}.
 
@@ -348,8 +350,9 @@ THE INVITATION PALACE`
       stage_name: '1-Day Reminder',
       template_text: `{{time_greeting}},
 
-A gentle reminder that {{event_name}} hosted by {{host_name}} is happening tomorrow!
+A gentle reminder that {{event_name}} hosted by {{host_name}} is {{days_left_text}}
 
+Date: {{event_date}}
 Time: {{event_time}}
 Venue: {{venue_name}}
 Address: {{venue_address}}

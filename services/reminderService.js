@@ -5,7 +5,7 @@
  */
 
 const { getDb } = require('../config/db');
-const { renderTemplate } = require('./templateEngine');
+const { renderTemplate, calculateDaysLeft } = require('./templateEngine');
 const { REMINDER_STATUSES } = require('../config/constants');
 
 /**
@@ -17,6 +17,26 @@ function calculateScheduledDate(eventDateStr, daysBefore) {
   const d = new Date(Date.UTC(year, month - 1, day));
   d.setUTCDate(d.getUTCDate() - parseInt(daysBefore, 10));
   return d.toISOString().split('T')[0];
+}
+
+/**
+ * Build daily countdown stage list from today (setup day) down to event day (0).
+ * e.g., if event is 4 days away -> [4, 3, 2, 1, 0]
+ */
+function getDailyStageDaysList(eventDateStr, todayStr) {
+  const diffDays = calculateDaysLeft(eventDateStr, todayStr);
+  if (diffDays === null) return [0];
+  const stages = [];
+  for (let d = diffDays; d >= 0; d--) {
+    stages.push(d);
+  }
+  return stages;
+}
+
+function formatStageName(days) {
+  if (days === 0) return 'Event Day Reminder';
+  if (days === 1) return '1-Day Reminder';
+  return `${days}-Day Reminder`;
 }
 
 /**
@@ -39,11 +59,26 @@ function generateRemindersForEvent(eventId) {
     return { count: 0 };
   }
 
-  // Parse reminder stages, e.g. "7,3,1"
-  const stageDaysList = (event.reminder_days || '7,3,1')
-    .split(',')
-    .map(s => parseInt(s.trim(), 10))
-    .filter(n => !isNaN(n));
+  const businessNameSetting = db.prepare(`SELECT value FROM settings WHERE key = 'business_name'`).get()?.value || 'THE INVITATION PALACE';
+  const defaultTimezone = db.prepare(`SELECT value FROM settings WHERE key = 'default_timezone'`).get()?.value || 'Asia/Kolkata';
+
+  const now = new Date();
+  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: defaultTimezone }).format(now);
+  const currentTimeStr = new Intl.DateTimeFormat('en-GB', { 
+    timeZone: defaultTimezone, 
+    hour: '2-digit', 
+    minute: '2-digit', 
+    hour12: false 
+  }).format(now);
+
+  // Automatic daily countdown from setup day to event day, or explicit list if provided (e.g. "7,3,1")
+  const rawReminderDays = (event.reminder_days || '').trim().toLowerCase();
+  const stageDaysList = (!rawReminderDays || rawReminderDays === 'auto')
+    ? getDailyStageDaysList(event.event_date, todayStr)
+    : rawReminderDays
+        .split(',')
+        .map(s => parseInt(s.trim(), 10))
+        .filter(n => !isNaN(n));
 
   // Fetch all templates
   const templates = db.prepare(`
@@ -72,26 +107,14 @@ function generateRemindersForEvent(eventId) {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  const businessNameSetting = db.prepare(`SELECT value FROM settings WHERE key = 'business_name'`).get()?.value || 'THE INVITATION PALACE';
-  const defaultTimezone = db.prepare(`SELECT value FROM settings WHERE key = 'default_timezone'`).get()?.value || 'Asia/Kolkata';
-
   let createdCount = 0;
-
-  const now = new Date();
-  const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: defaultTimezone }).format(now);
-  const currentTimeStr = new Intl.DateTimeFormat('en-GB', { 
-    timeZone: defaultTimezone, 
-    hour: '2-digit', 
-    minute: '2-digit', 
-    hour12: false 
-  }).format(now);
 
   const tx = db.transaction(() => {
     for (const guest of guests) {
       for (const days of stageDaysList) {
         const scheduledDate = calculateScheduledDate(event.event_date, days);
         const scheduledTime = event.reminder_time || '10:00';
-        const stageName = `${days}-Day Reminder`;
+        const stageName = formatStageName(days);
 
         // Determine accurate status based strictly on target scheduled date & time:
         let initialStatus = REMINDER_STATUSES.SCHEDULED;
@@ -128,7 +151,7 @@ function generateRemindersForEvent(eventId) {
 
         // Get matching template or fallback
         const template = templateMap[days] || templateMap[7] || {
-          template_text: `{{time_greeting}} {{guest_name}},\n\nFriendly reminder regarding {{event_name}} on {{event_date}} at {{venue_name}}.\n\nRegards,\n{{business_name}}`
+          template_text: `{{time_greeting}} {{guest_name}},\n\nCountdown: {{days_left_text}}\n\nFriendly reminder regarding {{event_name}} on {{event_date}} at {{venue_name}}.\n\nRegards,\n{{business_name}}`
         };
 
         const context = {
@@ -142,7 +165,9 @@ function generateRemindersForEvent(eventId) {
           maps_link: event.maps_link,
           digital_card_link: event.digital_card_link,
           business_name: businessNameSetting,
-          timeZone: defaultTimezone
+          timeZone: defaultTimezone,
+          days_left: days,
+          scheduled_date: scheduledDate
         };
 
         const rendered = renderTemplate(template.template_text, context);
@@ -231,7 +256,7 @@ function handleEventReschedule(eventId, newEventDate, newEventTime) {
         targetStatus = REMINDER_STATUSES.SCHEDULED;
       }
 
-      const templateText = templateMap[rem.stage_days] || rem.rendered_message;
+      const templateText = templateMap[rem.stage_days] || templateMap[7] || rem.rendered_message;
 
       const context = {
         guest_name: rem.guest_name,
@@ -244,7 +269,9 @@ function handleEventReschedule(eventId, newEventDate, newEventTime) {
         maps_link: event.maps_link,
         digital_card_link: event.digital_card_link,
         business_name: businessNameSetting,
-        timeZone: defaultTimezone
+        timeZone: defaultTimezone,
+        days_left: rem.stage_days,
+        scheduled_date: newScheduledDate
       };
 
       const updatedRendered = renderTemplate(templateText, context);
@@ -290,7 +317,7 @@ function refreshEventReminders(eventId) {
 
   const tx = db.transaction(() => {
     for (const rem of pendingReminders) {
-      const templateText = templateMap[rem.stage_days] || rem.rendered_message;
+      const templateText = templateMap[rem.stage_days] || templateMap[7] || rem.rendered_message;
       const context = {
         guest_name: rem.guest_name,
         event_name: event.event_name,
@@ -302,7 +329,9 @@ function refreshEventReminders(eventId) {
         maps_link: event.maps_link,
         digital_card_link: event.digital_card_link,
         business_name: businessNameSetting,
-        timeZone: defaultTimezone
+        timeZone: defaultTimezone,
+        days_left: rem.stage_days,
+        scheduled_date: rem.scheduled_date
       };
       const updatedRendered = renderTemplate(templateText, context);
       updateStmt.run(updatedRendered, rem.id);

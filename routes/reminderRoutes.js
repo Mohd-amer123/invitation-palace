@@ -186,6 +186,8 @@ router.get('/batch-queue', (req, res) => {
       digital_card_link: r.digital_card_link,
       business_name: businessName,
       timeZone: defaultTimezone,
+      days_left: r.stage_days,
+      scheduled_date: currentDate,
       sendDate: new Date()
     };
     const message = renderTemplate(templateText, context);
