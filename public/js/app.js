@@ -781,7 +781,6 @@ async function openAddEventModal() {
   document.getElementById('eventModalTitle').textContent = 'Create New Event';
   document.getElementById('eventIdInput').value = '';
   document.getElementById('eventForm').reset();
-  document.getElementById('eventReminderDaysInput').value = '7,3,1';
   document.getElementById('eventReminderTimeInput').value = '10:00';
   if (document.getElementById('eventDigitalCardLinkInput')) document.getElementById('eventDigitalCardLinkInput').value = '';
   await ensureEventCategoriesLoaded();
