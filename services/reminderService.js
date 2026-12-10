@@ -71,10 +71,10 @@ function generateRemindersForEvent(eventId) {
     hour12: false 
   }).format(now);
 
-  // Automatic daily countdown from setup day to event day, or explicit list if provided (e.g. "7,3,1")
-  const rawReminderDays = (event.reminder_days || '').trim().toLowerCase();
-  const stageDaysList = (!rawReminderDays || rawReminderDays === 'auto')
-    ? getDailyStageDaysList(event.event_date, todayStr)
+  // Parse selected reminder stages (days before event), defaulting to 7,3,1
+  const rawReminderDays = (event.reminder_days || '7,3,1').trim().toLowerCase();
+  const stageDaysList = rawReminderDays === 'auto'
+    ? [7, 3, 1]
     : rawReminderDays
         .split(',')
         .map(s => parseInt(s.trim(), 10))

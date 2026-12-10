@@ -1797,10 +1797,22 @@
                 <textarea class="form-control" id="eventVenueAddressInput" rows="2" required placeholder="Full street address and city..."></textarea>
               </div>
 
-              <div class="col-12">
+              <div class="col-md-7">
+                <label class="form-label">Reminder Stages (Select Dates Before Event)</label>
+                <div class="input-group">
+                  <input type="date" class="form-control" id="eventReminderDatePicker">
+                  <button type="button" class="btn btn-outline-palace" id="addReminderDateBtn" onclick="addSelectedReminderDate()">
+                    <i class="fa-solid fa-plus me-1"></i> Add Date
+                  </button>
+                </div>
+                <div id="selectedReminderDatesList" class="d-flex flex-wrap gap-2 mt-2"></div>
+                <small class="text-muted">Pick specific date(s) before the event to send reminders (only those dates will trigger).</small>
+              </div>
+
+              <div class="col-md-5">
                 <label class="form-label">Daily Reminder Dispatch Time</label>
                 <input type="time" class="form-control" id="eventReminderTimeInput" value="10:00">
-                <small class="text-muted"><i class="fa-solid fa-calendar-days me-1"></i> Reminders are automatically scheduled daily from today until the event date with the live days-left countdown and event date.</small>
+                <small class="text-muted">Time to send on the selected reminder date(s).</small>
               </div>
 
               <div class="col-12">

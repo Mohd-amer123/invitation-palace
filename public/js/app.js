@@ -777,10 +777,101 @@ async function saveNewEventCategory() {
   }
 }
 
+let selectedReminderDates = [];
+
+function parseUtcDate(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function addSelectedReminderDate() {
+  const picker = document.getElementById('eventReminderDatePicker');
+  const eventDateInput = document.getElementById('eventDateInput');
+  const dateVal = picker ? picker.value : '';
+  if (!dateVal) {
+    showToast('Please select a reminder date first.', 'error');
+    return;
+  }
+
+  const eventDateVal = eventDateInput ? eventDateInput.value : '';
+  if (eventDateVal && dateVal > eventDateVal) {
+    showToast('Reminder date cannot be after the event date.', 'error');
+    return;
+  }
+
+  if (!selectedReminderDates.includes(dateVal)) {
+    selectedReminderDates.push(dateVal);
+    selectedReminderDates.sort();
+  }
+  if (picker) picker.value = '';
+  renderSelectedReminderDates();
+}
+
+function removeSelectedReminderDate(dateStr) {
+  selectedReminderDates = selectedReminderDates.filter(d => d !== dateStr);
+  renderSelectedReminderDates();
+}
+
+function renderSelectedReminderDates() {
+  const container = document.getElementById('selectedReminderDatesList');
+  if (!container) return;
+
+  if (selectedReminderDates.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const eventDateVal = document.getElementById('eventDateInput')?.value || '';
+  const eventUtc = parseUtcDate(eventDateVal);
+
+  container.innerHTML = selectedReminderDates.map(d => {
+    const remUtc = parseUtcDate(d);
+    let label = d;
+    if (eventUtc !== null && remUtc !== null) {
+      const diff = Math.round((eventUtc - remUtc) / 86400000);
+      const dayText = diff === 0 ? 'Event Day' : (diff === 1 ? '1 day before' : `${diff} days before`);
+      label = `${d} (${dayText})`;
+    }
+    return `
+      <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-1 px-2">
+        <i class="fa-regular fa-calendar text-palace"></i>
+        <span>${escapeHtml(label)}</span>
+        <button type="button" class="btn-close" style="font-size: 0.6rem;" aria-label="Remove" onclick="removeSelectedReminderDate('${escapeHtml(d)}')"></button>
+      </span>
+    `;
+  }).join('');
+}
+
+function computeReminderDaysString(eventDateVal) {
+  const picker = document.getElementById('eventReminderDatePicker');
+  const pendingDate = picker && picker.value ? picker.value : '';
+  const dates = [...selectedReminderDates];
+  if (pendingDate && (!eventDateVal || pendingDate <= eventDateVal) && !dates.includes(pendingDate)) {
+    dates.push(pendingDate);
+  }
+
+  const eventUtc = parseUtcDate(eventDateVal);
+  if (eventUtc === null || dates.length === 0) return '';
+
+  const days = dates
+    .map(d => {
+      const remUtc = parseUtcDate(d);
+      return remUtc !== null ? Math.round((eventUtc - remUtc) / 86400000) : null;
+    })
+    .filter(n => n !== null && n >= 0);
+
+  const uniqueSorted = [...new Set(days)].sort((a, b) => b - a);
+  return uniqueSorted.join(',');
+}
+
 async function openAddEventModal() {
   document.getElementById('eventModalTitle').textContent = 'Create New Event';
   document.getElementById('eventIdInput').value = '';
   document.getElementById('eventForm').reset();
+  selectedReminderDates = [];
+  if (document.getElementById('eventReminderDatePicker')) document.getElementById('eventReminderDatePicker').value = '';
+  renderSelectedReminderDates();
   document.getElementById('eventReminderTimeInput').value = '10:00';
   if (document.getElementById('eventDigitalCardLinkInput')) document.getElementById('eventDigitalCardLinkInput').value = '';
   await ensureEventCategoriesLoaded();
@@ -818,6 +909,20 @@ async function openEditEventModal(id) {
     if (document.getElementById('eventDigitalCardLinkInput')) document.getElementById('eventDigitalCardLinkInput').value = e.digital_card_link || '';
     document.getElementById('eventReminderTimeInput').value = e.reminder_time || '10:00';
     document.getElementById('eventDescInput').value = e.description || '';
+
+    // Populate selected reminder dates from saved reminder_days
+    selectedReminderDates = [];
+    const eventUtc = parseUtcDate(e.event_date);
+    if (eventUtc !== null && e.reminder_days && e.reminder_days !== 'auto') {
+      const daysNums = e.reminder_days.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && n >= 0);
+      selectedReminderDates = daysNums.map(d => {
+        const dt = new Date(eventUtc);
+        dt.setUTCDate(dt.getUTCDate() - d);
+        return dt.toISOString().split('T')[0];
+      }).sort();
+    }
+    if (document.getElementById('eventReminderDatePicker')) document.getElementById('eventReminderDatePicker').value = '';
+    renderSelectedReminderDates();
 
     const modal = new bootstrap.Modal(document.getElementById('eventModal'));
     modal.show();
@@ -2449,7 +2554,7 @@ function setupEventListeners() {
       venue_address: document.getElementById('eventVenueAddressInput').value,
       maps_link: document.getElementById('eventMapsLinkInput').value,
       digital_card_link: document.getElementById('eventDigitalCardLinkInput') ? document.getElementById('eventDigitalCardLinkInput').value.trim() : null,
-      reminder_days: 'auto',
+      reminder_days: computeReminderDaysString(document.getElementById('eventDateInput').value),
       reminder_time: document.getElementById('eventReminderTimeInput').value,
       description: document.getElementById('eventDescInput').value
     };

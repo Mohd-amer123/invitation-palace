@@ -200,7 +200,7 @@ router.post('/', (req, res) => {
   }
 
   try {
-    const defaultReminderDays = 'auto';
+    const defaultReminderDays = db.prepare(`SELECT value FROM settings WHERE key = 'default_reminder_days'`).get()?.value || '7,3,1';
     const defaultReminderTime = db.prepare(`SELECT value FROM settings WHERE key = 'default_reminder_time'`).get()?.value || '10:00';
 
     const stmt = db.prepare(`
