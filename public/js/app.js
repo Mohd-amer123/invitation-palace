@@ -2232,7 +2232,6 @@ async function renderUpiQrCode(upiId, payeeName) {
 
 async function saveAndGenerateUpiQr() {
   const upiId = (document.getElementById('set_upi_id')?.value || '').trim();
-  const costPerMsg = (document.getElementById('set_meta_cost_per_message')?.value || '0.145').trim();
   const businessName = (document.getElementById('set_business_name')?.value || 'THE INVITATION PALACE').trim();
 
   if (!upiId) {
@@ -2244,47 +2243,15 @@ async function saveAndGenerateUpiQr() {
     const res = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ upi_id: upiId, meta_cost_per_message: costPerMsg })
+      body: JSON.stringify({ upi_id: upiId })
     });
     const data = await res.json();
     if (data.success) {
       await renderUpiQrCode(upiId, businessName);
-      const currentBal = document.getElementById('metaPrepaidBalanceDisplay')?.textContent || '0';
-      updateMetaBalanceDisplay(currentBal, costPerMsg);
       showToast('UPI QR Scanner generated and saved!', 'success');
     }
   } catch (err) {
     showToast('Failed to save UPI settings: ' + err.message, 'error');
-  }
-}
-
-async function addMetaPrepaidRecharge() {
-  const amountInput = document.getElementById('metaRechargeAmountInput');
-  const amount = parseFloat(amountInput?.value || '0');
-  const upiId = (document.getElementById('set_upi_id')?.value || '').trim();
-  const costPerMsg = (document.getElementById('set_meta_cost_per_message')?.value || '0.145').trim();
-
-  if (isNaN(amount) || amount <= 0) {
-    showToast('Please enter a valid recharge amount.', 'error');
-    return;
-  }
-
-  try {
-    const res = await fetch('/api/settings/meta-recharge', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount, upi_id: upiId, meta_cost_per_message: costPerMsg })
-    });
-    const data = await res.json();
-    if (data.success) {
-      updateMetaBalanceDisplay(data.balance, costPerMsg);
-      if (amountInput) amountInput.value = '';
-      showToast(data.message, 'success');
-    } else {
-      showToast(data.error || 'Recharge failed.', 'error');
-    }
-  } catch (err) {
-    showToast('Failed to add recharge: ' + err.message, 'error');
   }
 }
 
