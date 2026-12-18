@@ -7,7 +7,7 @@
 
 const { getDb } = require('../config/db');
 const { renderTemplate } = require('./templateEngine');
-const { sendViaMetaCloudApi } = require('./whatsappService');
+const { sendViaMetaCloudApi, getMetaConfig, buildReminderTemplateParams } = require('./whatsappService');
 const { 
   getSessionStatus, 
   getAccountSessionStatus, 
@@ -74,8 +74,7 @@ async function checkAndProcessReminders() {
   try {
     const timezoneSetting = db.prepare(`SELECT value FROM settings WHERE key = 'default_timezone'`).get()?.value || 'Asia/Kolkata';
     const businessName = db.prepare(`SELECT value FROM settings WHERE key = 'business_name'`).get()?.value || 'THE INVITATION PALACE';
-    const metaApiEnabled = db.prepare(`SELECT value FROM settings WHERE key = 'meta_api_enabled'`).get()?.value === '1';
-    const whatsappMode = db.prepare(`SELECT value FROM settings WHERE key = 'whatsapp_mode'`).get()?.value || 'manual_free';
+    const metaConfig = getMetaConfig();
 
     const { currentDate, currentTime, timestamp } = getCurrentTimeInfo(timezoneSetting);
 
@@ -170,10 +169,11 @@ async function checkAndProcessReminders() {
         const freshMessage = renderTemplate(templateText, context);
 
         // Check if Meta Cloud API mode is explicitly configured
-        if (whatsappMode === 'meta_cloud_api' && metaApiEnabled) {
+        if (metaConfig.isMetaActive) {
           const sendResult = await sendViaMetaCloudApi({
             toPhone: item.guest_phone,
-            messageText: freshMessage
+            messageText: freshMessage,
+            bodyParameters: buildReminderTemplateParams(item)
           });
 
           if (sendResult.success) {
@@ -250,18 +250,20 @@ async function runAutomatedBatchQueue() {
 
   const { currentDate, currentTime, timestamp } = getCurrentTimeInfo(timezoneSetting);
 
-  // Check Cooldown status
-  if (Date.now() < cooldownUntilTimestamp) {
-    const remainingMins = Math.ceil((cooldownUntilTimestamp - Date.now()) / 60000);
+  const metaConfig = getMetaConfig();
+  const isMetaActive = metaConfig.isMetaActive;
+
+  // Check Cooldown status (only needed for Baileys unofficial Web sessions)
+  if (!isMetaActive && Date.now() < cooldownUntilTimestamp) {
     lastBatchStats.inCooldown = true;
     return;
   }
   lastBatchStats.inCooldown = false;
 
-  // Check if any WhatsApp Multi-Device session is connected
-  const allAccounts = listAllAccountsWithStatus();
+  // Check if any WhatsApp Multi-Device session is connected (only when not using Meta Cloud API)
+  const allAccounts = isMetaActive ? [] : listAllAccountsWithStatus();
   const connectedAccounts = allAccounts.filter(a => a.status === 'CONNECTED');
-  if (connectedAccounts.length === 0) {
+  if (!isMetaActive && connectedAccounts.length === 0) {
     return; // No WhatsApp session connected
   }
 
@@ -343,21 +345,32 @@ async function runAutomatedBatchQueue() {
 
       const freshMessage = renderTemplate(templateText, context);
 
-      // Resolve which WhatsApp account to send from:
-      let senderAccountId = item.whatsapp_account_id;
-      let sessionStatus = senderAccountId ? getAccountSessionStatus(senderAccountId) : null;
-      if (!sessionStatus || sessionStatus.status !== 'CONNECTED') {
-        const fallback = connectedAccounts[0];
-        if (fallback) {
-          senderAccountId = fallback.id;
-        } else {
-          console.log(`[Auto-Dispatcher] Waiting for WhatsApp connection for Account #${item.whatsapp_account_id}...`);
-          continue;
-        }
-      }
+      let sendResult;
+      const sendMethod = isMetaActive ? 'meta_cloud_api' : 'whatsapp_direct';
 
-      // Send directly in background using event's assigned or fallback connected WhatsApp account
-      const sendResult = await sendDirectMessageFromAccount(senderAccountId, item.guest_phone, freshMessage);
+      if (isMetaActive) {
+        sendResult = await sendViaMetaCloudApi({
+          toPhone: item.guest_phone,
+          messageText: freshMessage,
+          bodyParameters: buildReminderTemplateParams(item)
+        });
+      } else {
+        // Resolve which WhatsApp account to send from:
+        let senderAccountId = item.whatsapp_account_id;
+        let sessionStatus = senderAccountId ? getAccountSessionStatus(senderAccountId) : null;
+        if (!sessionStatus || sessionStatus.status !== 'CONNECTED') {
+          const fallback = connectedAccounts[0];
+          if (fallback) {
+            senderAccountId = fallback.id;
+          } else {
+            console.log(`[Auto-Dispatcher] Waiting for WhatsApp connection for Account #${item.whatsapp_account_id}...`);
+            continue;
+          }
+        }
+
+        // Send directly in background using event's assigned or fallback connected WhatsApp account
+        sendResult = await sendDirectMessageFromAccount(senderAccountId, item.guest_phone, freshMessage);
+      }
 
       if (sendResult.success) {
         db.prepare(`
@@ -374,7 +387,7 @@ async function runAutomatedBatchQueue() {
           INSERT INTO message_history (
             reminder_id, event_id, guest_id, recipient_name,
             recipient_phone, message_text, send_method, status, provider_message_id
-          ) VALUES (?, ?, ?, ?, ?, ?, 'whatsapp_direct', 'Sent', ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Sent', ?)
         `).run(
           item.reminder_id,
           item.event_id,
@@ -382,24 +395,26 @@ async function runAutomatedBatchQueue() {
           item.guest_name,
           item.guest_phone,
           freshMessage,
+          sendMethod,
           sendResult.messageId
         );
 
         countSent++;
-        console.log(`[Auto-Dispatcher] [Delivered] Message sent to ${item.guest_phone} (${item.guest_name || 'Guest'}) for "${item.event_name}".`);
+        console.log(`[Auto-Dispatcher] [Delivered via ${sendMethod}] Message sent to ${item.guest_phone} (${item.guest_name || 'Guest'}) for "${item.event_name}".`);
       } else {
         db.prepare(`
           UPDATE reminders
-          SET failure_reason = ?,
+          SET status = ?,
+              failure_reason = ?,
               updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
-        `).run(sendResult.error || 'Direct dispatch failed', item.reminder_id);
+        `).run(isMetaActive ? 'Failed' : 'Ready to Send', sendResult.error || 'Dispatch failed', item.reminder_id);
 
         console.error(`[Auto-Dispatcher] [Failed] Delivery failed to ${item.guest_phone}:`, sendResult.error);
       }
 
-      // Safe human-paced pause between individual messages (3.5 seconds)
-      await new Promise(r => setTimeout(r, 3500));
+      // Safe pause between messages (short throttle for Meta API, 3.5s human-paced for Baileys)
+      await new Promise(r => setTimeout(r, isMetaActive ? 250 : 3500));
     }
 
     lastBatchStats.lastRunAt = new Date().toISOString();
@@ -417,10 +432,14 @@ async function runAutomatedBatchQueue() {
         AND g.consent_status = 1
     `).get(currentDate)?.count || 0;
 
-    if (remainingInQueue > 0) {
+    if (remainingInQueue > 0 && !isMetaActive) {
       cooldownUntilTimestamp = Date.now() + (cooldownMinutes * 60 * 1000);
       lastBatchStats.inCooldown = true;
       console.log(`[Auto-Dispatcher] ⏳ Batch limit (${batchLimit}) reached. ${remainingInQueue} remaining. 30-minute cooldown activated to protect WhatsApp. Next automated batch will dispatch at ${new Date(cooldownUntilTimestamp).toLocaleTimeString()}.`);
+    } else if (remainingInQueue > 0 && isMetaActive) {
+      cooldownUntilTimestamp = 0;
+      lastBatchStats.inCooldown = false;
+      console.log(`[Auto-Dispatcher] ✅ Meta Cloud API batch complete. ${remainingInQueue} remaining; continuing on next cycle without cooldown.`);
     } else {
       cooldownUntilTimestamp = 0;
       lastBatchStats.inCooldown = false;

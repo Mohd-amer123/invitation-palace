@@ -7,7 +7,7 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../config/db');
-const { processWebhookPayload } = require('../services/whatsappService');
+const { processWebhookPayload, getMetaConfig } = require('../services/whatsappService');
 
 // GET /api/whatsapp/webhook - Webhook Verification Challenge
 router.get('/', (req, res) => {
@@ -15,10 +15,7 @@ router.get('/', (req, res) => {
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
 
-  const db = getDb();
-  const configuredToken = db.prepare(`
-    SELECT value FROM settings WHERE key = 'meta_webhook_verify_token'
-  `).get()?.value || 'palace_verify_token_secure_2026';
+  const configuredToken = getMetaConfig().webhookVerifyToken;
 
   if (mode && token) {
     if (mode === 'subscribe' && token === configuredToken) {

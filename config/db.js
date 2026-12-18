@@ -286,7 +286,13 @@ function initDb() {
     { key: 'meta_waba_id', value: '', description: 'WhatsApp Business Account ID' },
     { key: 'meta_access_token', value: '', description: 'Meta Cloud API Permanent Access Token' },
     { key: 'meta_api_version', value: 'v21.0', description: 'Graph API version' },
+    { key: 'meta_template_name', value: '', description: 'Approved Meta WhatsApp template name' },
+    { key: 'meta_template_language', value: 'en', description: 'Approved Meta WhatsApp template language code' },
     { key: 'meta_webhook_verify_token', value: 'palace_verify_token_secure_2026', description: 'Verification token for incoming Meta webhooks' },
+    { key: 'upi_id', value: '', description: 'UPI ID for generating the prepaid recharge QR scanner' },
+    { key: 'upi_payee_name', value: 'THE INVITATION PALACE', description: 'Payee display name for UPI QR' },
+    { key: 'meta_prepaid_balance', value: '0', description: 'Tracked prepaid Meta messaging balance in INR' },
+    { key: 'meta_cost_per_message', value: '0.145', description: 'Estimated Meta cost per message in INR (e.g. 0.145 Utility / 0.86 Marketing)' },
     { key: 'auto_dispatch_enabled', value: '1', description: 'Automatically dispatch due reminders in batches via linked WhatsApp (1 = enabled, 0 = disabled)' },
     { key: 'batch_size', value: '10', description: 'Number of messages to send per automated batch' },
     { key: 'batch_interval_minutes', value: '30', description: 'Cooldown interval in minutes between batches when exceeding batch size' }

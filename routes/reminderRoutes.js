@@ -7,7 +7,7 @@ const express = require('express');
 const router = express.Router();
 const { getDb } = require('../config/db');
 const { requireAuth } = require('../middlewares/auth');
-const { generateWaLink } = require('../services/whatsappService');
+const { generateWaLink, sendViaMetaCloudApi, getMetaConfig, buildReminderTemplateParams } = require('../services/whatsappService');
 const { renderTemplate } = require('../services/templateEngine');
 const {
   initializeWhatsAppSession,
@@ -299,9 +299,19 @@ router.post('/:id/send-direct', async (req, res) => {
   };
 
   const messageText = renderTemplate(templateText, context);
+  const metaConfig = getMetaConfig();
+  const useMeta = metaConfig.isMetaActive;
 
-  // Send via the event's assigned WhatsApp account
-  const sendRes = await sendDirectMessageFromAccount(reminder.whatsapp_account_id, reminder.guest_phone, messageText);
+  const sendRes = useMeta
+    ? await sendViaMetaCloudApi({
+        toPhone: reminder.guest_phone,
+        messageText,
+        bodyParameters: buildReminderTemplateParams(reminder)
+      })
+    : await sendDirectMessageFromAccount(reminder.whatsapp_account_id, reminder.guest_phone, messageText);
+
+  const sendMethod = useMeta ? 'meta_cloud_api' : 'linked_whatsapp';
+  const sendNotes = useMeta ? 'Sent via Meta WhatsApp Cloud API' : 'Sent via Linked WhatsApp Engine';
 
   if (sendRes.success) {
     db.prepare(`
@@ -309,16 +319,17 @@ router.post('/:id/send-direct', async (req, res) => {
       SET status = 'Sent',
           rendered_message = ?,
           sent_at = CURRENT_TIMESTAMP,
-          notes = 'Sent via Linked WhatsApp Engine',
+          failure_reason = NULL,
+          notes = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).run(messageText, reminderId);
+    `).run(messageText, sendNotes, reminderId);
 
     db.prepare(`
       INSERT INTO message_history (
         reminder_id, event_id, guest_id, recipient_name, recipient_phone,
         message_text, send_method, status, provider_message_id
-      ) VALUES (?, ?, ?, ?, ?, ?, 'linked_whatsapp', 'Sent', ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Sent', ?)
     `).run(
       reminder.id,
       reminder.event_id,
@@ -326,11 +337,18 @@ router.post('/:id/send-direct', async (req, res) => {
       reminder.guest_name || 'Guest',
       reminder.guest_phone,
       messageText,
+      sendMethod,
       sendRes.messageId
     );
 
-    return res.json({ success: true, message: 'Message sent directly via WhatsApp!' });
+    return res.json({ success: true, message: useMeta ? 'Message sent via Meta WhatsApp Cloud API!' : 'Message sent directly via WhatsApp!' });
   } else {
+    db.prepare(`
+      UPDATE reminders
+      SET failure_reason = ?,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(sendRes.error || 'Dispatch failed', reminderId);
     return res.status(400).json({ success: false, error: sendRes.error });
   }
 });

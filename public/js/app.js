@@ -51,6 +51,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupClock();
   setupEventListeners();
   checkWhatsAppConnectionStatus();
+  refreshNavbarMetaBalance();
 
   // Load initial view based on URL hash
   const initialSection = window.location.hash.replace('#', '') || 'dashboard';
@@ -2137,6 +2138,18 @@ async function loadSettings() {
     document.getElementById('set_meta_api_version').value = s.meta_api_version || 'v21.0';
     document.getElementById('set_meta_api_enabled').checked = s.meta_api_enabled === '1';
 
+    // Meta Prepaid Balance & UPI QR Scanner
+    if (document.getElementById('set_upi_id')) {
+      document.getElementById('set_upi_id').value = s.upi_id || '';
+    }
+    if (document.getElementById('set_meta_cost_per_message')) {
+      document.getElementById('set_meta_cost_per_message').value = s.meta_cost_per_message || '0.145';
+    }
+    updateMetaBalanceDisplay(s.meta_prepaid_balance || '0', s.meta_cost_per_message || '0.145');
+    if (s.upi_id) {
+      renderUpiQrCode(s.upi_id, s.business_name || 'THE INVITATION PALACE');
+    }
+
     toggleMetaApiFields();
   } catch (err) {
     console.error('Error loading settings:', err);
@@ -2147,6 +2160,132 @@ function toggleMetaApiFields() {
   const mode = document.getElementById('set_whatsapp_mode').value;
   const container = document.getElementById('metaCloudApiFields');
   container.style.display = mode === 'meta_cloud_api' ? 'block' : 'none';
+}
+
+function updateMetaBalanceDisplay(balanceVal, costPerMsgVal) {
+  const balance = parseFloat(balanceVal || '0') || 0;
+  const cost = parseFloat(costPerMsgVal || '0.145') || 0.145;
+  const estMsgs = cost > 0 ? Math.floor(balance / cost) : 0;
+
+  const balEl = document.getElementById('metaPrepaidBalanceDisplay');
+  const navBalEl = document.getElementById('navbarMetaBalanceText');
+  const estEl = document.getElementById('metaEstimatedMsgsDisplay');
+  const costEl = document.getElementById('metaCostPerMsgDisplay');
+  if (balEl) balEl.textContent = balance.toFixed(2);
+  if (navBalEl) navBalEl.textContent = balance.toFixed(2);
+  if (estEl) estEl.textContent = estMsgs.toLocaleString();
+  if (costEl) costEl.textContent = cost.toString();
+}
+
+async function refreshNavbarMetaBalance() {
+  try {
+    const res = await fetch('/api/settings');
+    const data = await res.json();
+    if (data.success && data.settings) {
+      updateMetaBalanceDisplay(
+        data.settings.meta_prepaid_balance || '0',
+        data.settings.meta_cost_per_message || '0.145'
+      );
+    }
+  } catch (err) {}
+}
+
+function openMetaBillingQuickAccess() {
+  navigateToSection('settings');
+  setTimeout(() => {
+    const card = document.getElementById('metaPrepaidBillingCard');
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, 150);
+}
+
+async function renderUpiQrCode(upiId, payeeName) {
+  const img = document.getElementById('upiQrImage');
+  const placeholder = document.getElementById('upiQrPlaceholder');
+  const label = document.getElementById('upiQrLabel');
+  if (!img || !placeholder) return;
+
+  if (!upiId) {
+    img.classList.add('d-none');
+    if (label) label.classList.add('d-none');
+    placeholder.classList.remove('d-none');
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/settings/upi-qr?upiId=${encodeURIComponent(upiId)}&payeeName=${encodeURIComponent(payeeName || 'THE INVITATION PALACE')}`);
+    const data = await res.json();
+    if (data.success && data.qrDataUrl) {
+      img.src = data.qrDataUrl;
+      img.classList.remove('d-none');
+      placeholder.classList.add('d-none');
+      if (label) {
+        label.textContent = `Scan to pay: ${upiId}`;
+        label.classList.remove('d-none');
+      }
+    }
+  } catch (err) {
+    console.error('Failed to render UPI QR:', err);
+  }
+}
+
+async function saveAndGenerateUpiQr() {
+  const upiId = (document.getElementById('set_upi_id')?.value || '').trim();
+  const costPerMsg = (document.getElementById('set_meta_cost_per_message')?.value || '0.145').trim();
+  const businessName = (document.getElementById('set_business_name')?.value || 'THE INVITATION PALACE').trim();
+
+  if (!upiId) {
+    showToast('Please enter a valid UPI ID first.', 'error');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ upi_id: upiId, meta_cost_per_message: costPerMsg })
+    });
+    const data = await res.json();
+    if (data.success) {
+      await renderUpiQrCode(upiId, businessName);
+      const currentBal = document.getElementById('metaPrepaidBalanceDisplay')?.textContent || '0';
+      updateMetaBalanceDisplay(currentBal, costPerMsg);
+      showToast('UPI QR Scanner generated and saved!', 'success');
+    }
+  } catch (err) {
+    showToast('Failed to save UPI settings: ' + err.message, 'error');
+  }
+}
+
+async function addMetaPrepaidRecharge() {
+  const amountInput = document.getElementById('metaRechargeAmountInput');
+  const amount = parseFloat(amountInput?.value || '0');
+  const upiId = (document.getElementById('set_upi_id')?.value || '').trim();
+  const costPerMsg = (document.getElementById('set_meta_cost_per_message')?.value || '0.145').trim();
+
+  if (isNaN(amount) || amount <= 0) {
+    showToast('Please enter a valid recharge amount.', 'error');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/settings/meta-recharge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, upi_id: upiId, meta_cost_per_message: costPerMsg })
+    });
+    const data = await res.json();
+    if (data.success) {
+      updateMetaBalanceDisplay(data.balance, costPerMsg);
+      if (amountInput) amountInput.value = '';
+      showToast(data.message, 'success');
+    } else {
+      showToast(data.error || 'Recharge failed.', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to add recharge: ' + err.message, 'error');
+  }
 }
 
 document.getElementById('set_whatsapp_mode')?.addEventListener('change', toggleMetaApiFields);

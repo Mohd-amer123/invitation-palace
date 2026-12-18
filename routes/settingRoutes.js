@@ -7,6 +7,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const QRCode = require('qrcode');
 const { getDb, DB_PATH, BACKUPS_DIR } = require('../config/db');
 const { requireAuth } = require('../middlewares/auth');
 const { dbUpload, logoUpload } = require('../middlewares/upload');
@@ -59,6 +60,19 @@ router.get('/', (req, res) => {
       settingsObj[r.key] = r.value;
     }
   });
+
+  // Reflect environment variable overrides without exposing raw token
+  if (process.env.WHATSAPP_MODE) settingsObj.whatsapp_mode = process.env.WHATSAPP_MODE;
+  if (process.env.META_API_ENABLED !== undefined) settingsObj.meta_api_enabled = process.env.META_API_ENABLED;
+  if (process.env.META_PHONE_NUMBER_ID) settingsObj.meta_phone_number_id = process.env.META_PHONE_NUMBER_ID;
+  if (process.env.META_WABA_ID) settingsObj.meta_waba_id = process.env.META_WABA_ID;
+  if (process.env.META_TEMPLATE_NAME) settingsObj.meta_template_name = process.env.META_TEMPLATE_NAME;
+  if (process.env.META_TEMPLATE_LANGUAGE) settingsObj.meta_template_language = process.env.META_TEMPLATE_LANGUAGE;
+  if (process.env.META_ACCESS_TOKEN) {
+    settingsObj.meta_access_token = 'ENV_****_CONFIGURED';
+    settingsObj.has_meta_token = true;
+    settingsObj.meta_token_source = 'env';
+  }
 
   res.json({ success: true, settings: settingsObj });
 });
@@ -341,6 +355,81 @@ router.delete('/logo', (req, res) => {
     res.json({ success: true, message: 'Company logo reset to default royal monogram.' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to reset logo: ' + err.message });
+  }
+});
+
+// GET /api/settings/upi-qr - Generate UPI QR code data URL for prepaid recharge
+router.get('/upi-qr', async (req, res) => {
+  try {
+    const db = getDb();
+    const upiId = (req.query.upiId || db.prepare("SELECT value FROM settings WHERE key = 'upi_id'").get()?.value || '').trim();
+    const payeeName = (req.query.payeeName || db.prepare("SELECT value FROM settings WHERE key = 'upi_payee_name'").get()?.value || 'THE INVITATION PALACE').trim();
+    const amount = parseFloat(req.query.amount || '0');
+
+    if (!upiId) {
+      return res.json({ success: false, error: 'No UPI ID configured.' });
+    }
+
+    const params = new URLSearchParams({
+      pa: upiId,
+      pn: payeeName,
+      cu: 'INR'
+    });
+    if (!isNaN(amount) && amount > 0) {
+      params.set('am', amount.toFixed(2));
+    }
+
+    const upiUri = `upi://pay?${params.toString()}`;
+    const qrDataUrl = await QRCode.toDataURL(upiUri, {
+      width: 240,
+      margin: 2,
+      color: { dark: '#1a1a2e', light: '#ffffff' }
+    });
+
+    res.json({ success: true, qrDataUrl, upiUri });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to generate UPI QR: ' + err.message });
+  }
+});
+
+// POST /api/settings/meta-recharge - Add prepaid recharge amount to tracked Meta balance
+router.post('/meta-recharge', (req, res) => {
+  const db = getDb();
+  const amount = parseFloat(req.body?.amount);
+  const upiId = req.body?.upi_id;
+  const costPerMsg = req.body?.meta_cost_per_message;
+
+  if (isNaN(amount) || amount <= 0) {
+    return res.status(400).json({ success: false, error: 'Please enter a valid recharge amount greater than 0.' });
+  }
+
+  try {
+    const currentRow = db.prepare("SELECT value FROM settings WHERE key = 'meta_prepaid_balance'").get();
+    const currentBal = parseFloat(currentRow?.value || '0') || 0;
+    const newBalance = Number((currentBal + amount).toFixed(2));
+
+    const upsert = db.prepare(`
+      INSERT INTO settings (key, value, updated_at)
+      VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+    `);
+
+    const tx = db.transaction(() => {
+      upsert.run('meta_prepaid_balance', String(newBalance));
+      if (upiId !== undefined) upsert.run('upi_id', String(upiId).trim());
+      if (costPerMsg !== undefined && !isNaN(parseFloat(costPerMsg))) {
+        upsert.run('meta_cost_per_message', String(parseFloat(costPerMsg)));
+      }
+    });
+    tx();
+
+    res.json({
+      success: true,
+      balance: newBalance,
+      message: `Added ₹${amount.toFixed(2)} to tracked Meta prepaid balance.`
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to update balance: ' + err.message });
   }
 });
 

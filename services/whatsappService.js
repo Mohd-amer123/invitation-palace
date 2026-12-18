@@ -9,6 +9,7 @@
  */
 
 const { getDb } = require('../config/db');
+const { formatDisplayDate } = require('./templateEngine');
 
 /**
  * Generate official WhatsApp Click-to-Chat Link (wa.me)
@@ -27,57 +28,151 @@ function generateWaLink(phone, message) {
 }
 
 /**
- * Send message via Official Meta Cloud API (if configured and enabled)
- * Otherwise returns fallback response indicating manual send is required.
+ * Resolve Meta Cloud API configuration.
+ * Environment variables take precedence over database settings for secure token storage.
  */
-async function sendViaMetaCloudApi({ toPhone, messageText, templateName = null, languageCode = 'en' }) {
+function getMetaConfig() {
   const db = getDb();
-  
-  // Read settings from DB
   const settingsRows = db.prepare(`
     SELECT key, value FROM settings WHERE key IN (
       'whatsapp_mode', 'meta_api_enabled', 'meta_phone_number_id',
-      'meta_access_token', 'meta_api_version'
+      'meta_waba_id', 'meta_access_token', 'meta_api_version',
+      'meta_template_name', 'meta_template_language', 'meta_webhook_verify_token'
     )
   `).all();
-  
+
   const settings = {};
   settingsRows.forEach(r => { settings[r.key] = r.value; });
 
-  const isEnabled = settings.meta_api_enabled === '1' && settings.whatsapp_mode === 'meta_cloud_api';
-  const phoneNumberId = settings.meta_phone_number_id;
-  const accessToken = settings.meta_access_token;
-  const apiVersion = settings.meta_api_version || 'v21.0';
+  const whatsappMode = (process.env.WHATSAPP_MODE || settings.whatsapp_mode || 'manual_free').trim();
+  const metaApiEnabled = (process.env.META_API_ENABLED ?? settings.meta_api_enabled ?? '0').toString().trim() === '1';
+  const phoneNumberId = (process.env.META_PHONE_NUMBER_ID || settings.meta_phone_number_id || '').trim();
+  const wabaId = (process.env.META_WABA_ID || settings.meta_waba_id || '').trim();
+  const accessToken = (process.env.META_ACCESS_TOKEN || settings.meta_access_token || '').trim();
+  const apiVersion = (process.env.META_API_VERSION || settings.meta_api_version || 'v21.0').trim();
+  const templateName = (process.env.META_TEMPLATE_NAME || settings.meta_template_name || '').trim();
+  const languageCode = (process.env.META_TEMPLATE_LANGUAGE || settings.meta_template_language || 'en').trim();
+  const webhookVerifyToken = (process.env.META_WEBHOOK_VERIFY_TOKEN || settings.meta_webhook_verify_token || 'palace_verify_token_secure_2026').trim();
 
-  if (!isEnabled || !phoneNumberId || !accessToken) {
+  return {
+    whatsappMode,
+    metaApiEnabled,
+    isMetaActive: whatsappMode === 'meta_cloud_api' && metaApiEnabled,
+    phoneNumberId,
+    wabaId,
+    accessToken,
+    apiVersion,
+    templateName,
+    languageCode,
+    webhookVerifyToken
+  };
+}
+
+/**
+ * Build non-empty Meta template body parameters for an event reminder.
+ * Meta Cloud API rejects empty strings in template parameters.
+ * Set META_TEMPLATE_STATIC=1 in .env if the approved template has 0 {{1}} placeholders.
+ */
+function buildReminderTemplateParams(item) {
+  if ((process.env.META_TEMPLATE_STATIC || '').trim() === '1') {
+    return [];
+  }
+
+  const safe = (val, fallback) => {
+    const str = String(val ?? '').trim();
+    return str.length > 0 ? str : fallback;
+  };
+
+  const eventLabel = item.host_name
+    ? `${safe(item.event_name, 'Wedding Event')}, hosted by ${String(item.host_name).trim()}`
+    : safe(item.event_name, 'Wedding Event');
+
+  const formattedDate = formatDisplayDate(item.event_date) || safe(item.event_date, 'Upcoming');
+
+  const venueLabel = item.venue_address
+    ? `${safe(item.venue_name, 'Event Venue')}, ${String(item.venue_address).trim()}`
+    : safe(item.venue_name, 'Event Venue');
+
+  return [
+    safe(item.guest_name, 'Guest'),
+    eventLabel,
+    formattedDate,
+    safe(item.event_time, 'Scheduled Time'),
+    venueLabel,
+    safe(item.digital_card_link, 'Shared separately')
+  ];
+}
+
+/**
+ * Send message via Official Meta Cloud API (if configured and enabled)
+ * Uses approved WhatsApp templates when templateName is configured, otherwise falls back to text.
+ */
+async function sendViaMetaCloudApi({ toPhone, messageText, templateName = null, languageCode = null, bodyParameters = null }) {
+  const config = getMetaConfig();
+
+  if (!config.isMetaActive || !config.phoneNumberId || !config.accessToken) {
     return {
       success: false,
       mode: 'manual_free',
+      error: 'Meta Cloud API is disabled or missing Phone Number ID / Access Token.',
       message: 'Automatic Meta Cloud API is disabled or unconfigured to ensure ZERO cost. Use the Free Manual WhatsApp workflow.'
     };
   }
 
-  const cleanRecipient = toPhone.replace(/\D/g, '');
+  const cleanRecipient = String(toPhone || '').replace(/\D/g, '');
+  if (!cleanRecipient) {
+    return {
+      success: false,
+      mode: 'meta_cloud_api',
+      error: 'Invalid recipient phone number.'
+    };
+  }
+
+  const resolvedTemplate = (templateName || config.templateName || '').trim();
+  const resolvedLanguage = (languageCode || config.languageCode || 'en').trim();
 
   try {
-    const url = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
-    
+    const url = `https://graph.facebook.com/${config.apiVersion}/${config.phoneNumberId}/messages`;
+
     const payload = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
-      to: cleanRecipient,
-      type: 'text',
-      text: {
+      to: cleanRecipient
+    };
+
+    if (resolvedTemplate) {
+      payload.type = 'template';
+      payload.template = {
+        name: resolvedTemplate,
+        language: {
+          code: resolvedLanguage
+        }
+      };
+
+      if (Array.isArray(bodyParameters) && bodyParameters.length > 0) {
+        payload.template.components = [
+          {
+            type: 'body',
+            parameters: bodyParameters.map(param => ({
+              type: 'text',
+              text: String(param ?? '').trim() || '-'
+            }))
+          }
+        ];
+      }
+    } else {
+      payload.type = 'text';
+      payload.text = {
         preview_url: false,
         body: messageText
-      }
-    };
+      };
+    }
 
     // Use global fetch (built into modern Node.js)
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${accessToken}`,
+        'Authorization': `Bearer ${config.accessToken}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
@@ -96,6 +191,25 @@ async function sendViaMetaCloudApi({ toPhone, messageText, templateName = null, 
     }
 
     const messageId = data?.messages?.[0]?.id;
+
+    // Deduct estimated per-message cost from tracked prepaid balance
+    try {
+      const db = getDb();
+      const balRow = db.prepare(`SELECT value FROM settings WHERE key = 'meta_prepaid_balance'`).get();
+      const costRow = db.prepare(`SELECT value FROM settings WHERE key = 'meta_cost_per_message'`).get();
+      const currentBalance = parseFloat(balRow?.value || '0') || 0;
+      const msgCost = parseFloat(costRow?.value || '0.145') || 0;
+      if (currentBalance > 0 && msgCost > 0) {
+        const nextBalance = Math.max(0, Number((currentBalance - msgCost).toFixed(3)));
+        db.prepare(`
+          INSERT INTO settings (key, value, updated_at)
+          VALUES ('meta_prepaid_balance', ?, CURRENT_TIMESTAMP)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+        `).run(String(nextBalance));
+      }
+    } catch (balErr) {
+      console.warn('[WhatsApp Service] Could not update tracked prepaid balance:', balErr.message);
+    }
 
     return {
       success: true,
@@ -133,19 +247,36 @@ function processWebhookPayload(body) {
 
         if (msgId) {
           const normalizedStatus = status.charAt(0).toUpperCase() + status.slice(1);
+          const failureReason = status === 'failed'
+            ? (st.errors?.[0]?.error_data?.details || st.errors?.[0]?.message || st.errors?.[0]?.title || 'Meta Cloud API delivery failed')
+            : null;
+
           db.prepare(`
             UPDATE message_history
             SET status = ?
             WHERE provider_message_id = ?
           `).run(normalizedStatus, msgId);
 
-          db.prepare(`
-            UPDATE reminders
-            SET status = ?
-            WHERE id = (
-              SELECT reminder_id FROM message_history WHERE provider_message_id = ? LIMIT 1
-            )
-          `).run(normalizedStatus, msgId);
+          if (failureReason) {
+            db.prepare(`
+              UPDATE reminders
+              SET status = ?,
+                  failure_reason = ?,
+                  updated_at = CURRENT_TIMESTAMP
+              WHERE id = (
+                SELECT reminder_id FROM message_history WHERE provider_message_id = ? LIMIT 1
+              )
+            `).run(normalizedStatus, failureReason, msgId);
+          } else {
+            db.prepare(`
+              UPDATE reminders
+              SET status = ?,
+                  updated_at = CURRENT_TIMESTAMP
+              WHERE id = (
+                SELECT reminder_id FROM message_history WHERE provider_message_id = ? LIMIT 1
+              )
+            `).run(normalizedStatus, msgId);
+          }
         }
       }
     }
@@ -158,6 +289,8 @@ function processWebhookPayload(body) {
 
 module.exports = {
   generateWaLink,
+  getMetaConfig,
+  buildReminderTemplateParams,
   sendViaMetaCloudApi,
   processWebhookPayload
 };
