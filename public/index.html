@@ -1617,38 +1617,9 @@
                     </div>
                   </div>
 
-                  <!-- 1. UPI QR Scanner -->
-                  <div class="p-3 rounded border mb-3">
-                    <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-mobile-screen-button text-primary me-1"></i> 1. UPI QR Scanner (Prepaid Recharge)</h6>
-                    <div class="row g-2 align-items-end mb-3">
-                      <div class="col-md-5">
-                        <label class="form-label small mb-1">UPI ID</label>
-                        <input type="text" class="form-control form-control-sm" id="set_upi_id" placeholder="e.g. yourname@okaxis">
-                      </div>
-                      <div class="col-md-4">
-                        <label class="form-label small mb-1">Cost / Msg (₹)</label>
-                        <input type="number" step="0.001" min="0" class="form-control form-control-sm bg-light" id="set_meta_cost_per_message" value="0.145" readonly disabled>
-                      </div>
-                      <div class="col-md-3">
-                        <button type="button" class="btn btn-sm btn-palace-outline w-100" onclick="saveAndGenerateUpiQr()">
-                          <i class="fa-solid fa-qrcode me-1"></i> Generate QR
-                        </button>
-                      </div>
-                    </div>
-
-                    <div class="text-center p-3 bg-white border rounded" id="upiQrPreviewContainer">
-                      <img id="upiQrImage" src="" alt="UPI QR Scanner" class="d-none mx-auto mb-2" style="max-width: 190px; border-radius: 8px; border: 1px solid #e5e7eb;">
-                      <div id="upiQrPlaceholder" class="text-muted small py-3">
-                        <i class="fa-solid fa-qrcode fa-2x mb-2 d-block opacity-50"></i>
-                        Enter your UPI ID above and click <strong>Generate QR</strong> to display the scanner.
-                      </div>
-                      <div id="upiQrLabel" class="small fw-semibold text-dark d-none"></div>
-                    </div>
-                  </div>
-
-                  <!-- 2. Official Meta Billing & Payments Redirect -->
+                  <!-- Official Meta Billing & Payments Redirect -->
                   <div class="p-3 rounded border bg-light">
-                    <h6 class="fw-bold text-dark mb-1"><i class="fa-brands fa-meta text-primary me-1"></i> 2. Official Meta Billing &amp; Payments</h6>
+                    <h6 class="fw-bold text-dark mb-1"><i class="fa-brands fa-meta text-primary me-1"></i> Official Meta Billing &amp; Payments</h6>
                     <p class="text-muted small mb-2">
                       To add funds directly to your Meta WhatsApp Business Account or manage your payment card, open Meta's official Billing &amp; Payments portal:
                     </p>
