@@ -1787,6 +1787,12 @@ async function openDispatchModal(reminderId) {
     document.getElementById('dispatchModalMessageBubble').textContent = data.freshMessage;
     document.getElementById('dispatchModalWaLink').setAttribute('href', data.waLink);
 
+    const apiResultBox = document.getElementById('dispatchModalApiResult');
+    if (apiResultBox) {
+      apiResultBox.className = 'alert d-none py-2 px-3 small mb-3';
+      apiResultBox.textContent = '';
+    }
+
     const modal = new bootstrap.Modal(document.getElementById('reminderDispatchModal'));
     modal.show();
   } catch (err) {
@@ -1807,6 +1813,55 @@ function copyDispatchMessage() {
 
 function onWaLinkClicked() {
   showToast('Opening official WhatsApp with pre-filled message...', 'dark');
+}
+
+async function sendSingleDirectNow() {
+  if (!currentDispatchReminderId) return;
+  const btn = document.getElementById('btnSendDirectMetaApi');
+  const resultBox = document.getElementById('dispatchModalApiResult');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sending...';
+  }
+  if (resultBox) {
+    resultBox.className = 'alert d-none py-2 px-3 small mb-3';
+  }
+
+  try {
+    const res = await fetch(`/api/reminders/${currentDispatchReminderId}/send-direct`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(data.message || 'Message sent via WhatsApp API!', 'success');
+      const modalEl = document.getElementById('reminderDispatchModal');
+      bootstrap.Modal.getInstance(modalEl)?.hide();
+      if (typeof loadReminders === 'function') loadReminders();
+      if (typeof loadDashboard === 'function') loadDashboard();
+      if (typeof currentEventWsId !== 'undefined' && currentEventWsId && typeof loadEventWorkspace === 'function') {
+        loadEventWorkspace(currentEventWsId);
+      }
+    } else {
+      const errMsg = data.error || 'Failed to send reminder.';
+      if (resultBox) {
+        resultBox.className = 'alert alert-danger py-2 px-3 small mb-3';
+        resultBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1"></i> <strong>Send Failed:</strong> ${escapeHtml(errMsg)}`;
+      }
+      showToast(errMsg, 'error');
+    }
+  } catch (err) {
+    if (resultBox) {
+      resultBox.className = 'alert alert-danger py-2 px-3 small mb-3';
+      resultBox.textContent = 'Network error: ' + err.message;
+    }
+    showToast('Error: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane me-1"></i> Send Now via API';
+    }
+  }
 }
 
 async function confirmMarkSent() {

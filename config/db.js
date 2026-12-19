@@ -310,64 +310,44 @@ function initDb() {
   });
   seedSettingsTx(defaultSettings);
 
-  // Seed / Update Default Templates: Starting with Universal Greeting {{time_greeting}},
+  // Seed / Update Default Templates to match unified wedding_event_reminder format
+  const unifiedTemplateText = `Hello {{guest_name}},
+
+This is a reminder regarding the wedding invitation previously shared with you.
+
+*Event:* {{event_name}}
+
+*Hosted by:* {{host_name}}
+
+*Date:* {{event_date}}
+
+*Time:* {{event_time}}
+
+*Venue:* {{venue_name}}, {{venue_address}}
+
+*Digital Invitation:*
+{{digital_card_link}}
+
+We look forward to your presence.
+
+Regards,
+THE INVITATION PALACE`;
+
   const defaultTemplates = [
     {
       stage_days: 7,
       stage_name: '7-Day Reminder',
-      template_text: `{{time_greeting}},
-
-Countdown: {{days_left_text}}
-
-We are delighted to remind you about the upcoming {{event_name}} hosted by {{host_name}}.
-
-Date: {{event_date}}
-Time: {{event_time}}
-Venue: {{venue_name}}
-Address: {{venue_address}}
-Digital Invitation: {{digital_card_link}}
-
-We look forward to welcoming you and sharing this special occasion with you!
-
-Regards,
-THE INVITATION PALACE`
+      template_text: unifiedTemplateText
     },
     {
       stage_days: 3,
       stage_name: '3-Day Reminder',
-      template_text: `{{time_greeting}},
-
-Countdown: {{days_left_text}}
-
-A friendly reminder about {{host_name}}'s upcoming {{event_name}}.
-
-Date: {{event_date}}
-Time: {{event_time}}
-Venue: {{venue_name}}
-Digital Invitation: {{digital_card_link}}
-
-We look forward to seeing you!
-
-Regards,
-THE INVITATION PALACE`
+      template_text: unifiedTemplateText
     },
     {
       stage_days: 1,
       stage_name: '1-Day Reminder',
-      template_text: `{{time_greeting}},
-
-A gentle reminder that {{event_name}} hosted by {{host_name}} is {{days_left_text}}
-
-Date: {{event_date}}
-Time: {{event_time}}
-Venue: {{venue_name}}
-Address: {{venue_address}}
-Digital Invitation: {{digital_card_link}}
-
-We hope to see you there!
-
-Regards,
-THE INVITATION PALACE`
+      template_text: unifiedTemplateText
     }
   ];
 

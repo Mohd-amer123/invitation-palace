@@ -2150,12 +2150,17 @@
             </a>
           </div>
 
+          <div id="dispatchModalApiResult" class="alert d-none py-2 px-3 small mb-3"></div>
+
           <div class="alert alert-warning py-2 px-3 small">
-            <i class="fa-solid fa-circle-exclamation me-1"></i> Opening WhatsApp or copying the message does not mark it sent. Click <strong>Mark as Sent</strong> below after you complete sending in WhatsApp.
+            <i class="fa-solid fa-circle-exclamation me-1"></i> Opening WhatsApp or copying the message does not mark it sent. Click <strong>Send Now via API</strong> to send directly, or <strong>Mark as Sent</strong> after manual sending.
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary" id="btnSendDirectMetaApi" onclick="sendSingleDirectNow()">
+            <i class="fa-solid fa-paper-plane me-1"></i> Send Now via API
+          </button>
           <button type="button" class="btn btn-success" id="btnConfirmMarkSent" onclick="confirmMarkSent()">
             <i class="fa-solid fa-check"></i> Mark as Sent
           </button>
