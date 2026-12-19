@@ -50,7 +50,7 @@ function getMetaConfig() {
   const wabaId = (process.env.META_WABA_ID || settings.meta_waba_id || '').trim();
   const accessToken = (process.env.META_ACCESS_TOKEN || settings.meta_access_token || '').trim();
   const apiVersion = (process.env.META_API_VERSION || settings.meta_api_version || 'v21.0').trim();
-  const templateName = (process.env.META_TEMPLATE_NAME || settings.meta_template_name || '').trim();
+  const templateName = (process.env.META_TEMPLATE_NAME || settings.meta_template_name || 'wedding_event_reminder').trim();
   const languageCode = (process.env.META_TEMPLATE_LANGUAGE || settings.meta_template_language || 'en').trim();
   const webhookVerifyToken = (process.env.META_WEBHOOK_VERIFY_TOKEN || settings.meta_webhook_verify_token || 'palace_verify_token_secure_2026').trim();
 
@@ -69,9 +69,9 @@ function getMetaConfig() {
 }
 
 /**
- * Build non-empty Meta template body parameters for an event reminder.
+ * Build non-empty Meta template body parameters for `wedding_event_reminder` ({{1}} to {{7}}).
  * Meta Cloud API rejects empty strings in template parameters.
- * Set META_TEMPLATE_STATIC=1 in .env if the approved template has 0 {{1}} placeholders.
+ * {{1}} Guest Name, {{2}} Event, {{3}} Hosted by, {{4}} Date, {{5}} Time, {{6}} Venue, {{7}} Digital Invitation.
  */
 function buildReminderTemplateParams(item) {
   if ((process.env.META_TEMPLATE_STATIC || '').trim() === '1') {
@@ -83,10 +83,6 @@ function buildReminderTemplateParams(item) {
     return str.length > 0 ? str : fallback;
   };
 
-  const eventLabel = item.host_name
-    ? `${safe(item.event_name, 'Wedding Event')}, hosted by ${String(item.host_name).trim()}`
-    : safe(item.event_name, 'Wedding Event');
-
   const formattedDate = formatDisplayDate(item.event_date) || safe(item.event_date, 'Upcoming');
 
   const venueLabel = item.venue_address
@@ -95,7 +91,8 @@ function buildReminderTemplateParams(item) {
 
   return [
     safe(item.guest_name, 'Guest'),
-    eventLabel,
+    safe(item.event_name, 'Wedding Event'),
+    safe(item.host_name, 'Our Family'),
     formattedDate,
     safe(item.event_time, 'Scheduled Time'),
     venueLabel,
