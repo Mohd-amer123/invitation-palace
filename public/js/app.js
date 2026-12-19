@@ -2182,6 +2182,10 @@ async function refreshNavbarMetaBalance() {
     const res = await fetch('/api/settings');
     const data = await res.json();
     if (data.success && data.settings) {
+      isMetaCloudApiActive = data.settings.whatsapp_mode === 'meta_cloud_api' && data.settings.meta_api_enabled === '1';
+      if (isMetaCloudApiActive) {
+        applyMetaConnectedUiState();
+      }
       updateMetaBalanceDisplay(
         data.settings.meta_prepaid_balance || '0',
         data.settings.meta_cost_per_message || '0.145'
@@ -2787,14 +2791,35 @@ let cooldownIntervalTimer = null;
 let cooldownSecondsRemaining = 0;
 
 let isWhatsAppLinked = false;
+let isMetaCloudApiActive = false;
 let currentLinkedPhone = null;
 let allWhatsAppAccounts = [];
 let currentActiveAccountId = null;
 let waModalPollTimer = null;
 
+function applyMetaConnectedUiState() {
+  isWhatsAppLinked = true;
+  const btn = document.getElementById('btnHeaderWhatsAppStatus');
+  const label = document.getElementById('headerWhatsAppStatusText');
+  const dot = document.getElementById('waStatusDot');
+  const noticeText = document.getElementById('batchWhatsAppStatusNoticeText');
+
+  if (label) label.textContent = 'Meta API Connected';
+  if (btn) btn.className = 'btn btn-sm btn-wa-pill connected d-flex align-items-center gap-2 shadow-sm px-3 py-2 rounded-pill';
+  if (dot) dot.className = 'status-indicator-dot online';
+  if (noticeText) {
+    noticeText.innerHTML = `<strong>🟢 Meta WhatsApp Cloud API Active:</strong> 1-Click sends your approved template directly in background!`;
+  }
+}
+
 // Check WhatsApp Link State on load & update header button
 async function checkWhatsAppConnectionStatus() {
   try {
+    if (isMetaCloudApiActive) {
+      applyMetaConnectedUiState();
+      return;
+    }
+
     const res = await fetch('/api/whatsapp/accounts');
     const data = await res.json();
     if (!data.success) return;
@@ -3246,8 +3271,13 @@ async function runNextInBatch() {
         batchSentCount++;
         itemsSentInCurrentBatch++;
         document.getElementById('batchCurrentStatusMsg').innerHTML = `<i class="fa-solid fa-circle-check text-success me-1"></i> Delivered directly via WhatsApp!`;
+      } else if (isMetaCloudApiActive) {
+        document.getElementById('batchCurrentStatusMsg').innerHTML = `<i class="fa-solid fa-circle-exclamation text-danger me-1"></i> Meta API Error: ${directData.error || 'Delivery failed'}`;
+        showToast('Meta API Error: ' + (directData.error || 'Delivery failed'), 'error');
+        batchSentCount++;
+        itemsSentInCurrentBatch++;
       } else {
-        // Fallback to wa.me if direct send had an error
+        // Fallback to wa.me if direct send had an error (Baileys mode only)
         window.open(current.waLink, '_blank');
         await fetch(`/api/reminders/${current.reminderId}/mark-sent`, {
           method: 'POST',
