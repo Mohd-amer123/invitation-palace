@@ -242,6 +242,18 @@ function initDb() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS incoming_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      provider_message_id TEXT UNIQUE,
+      sender_phone TEXT NOT NULL,
+      sender_name TEXT,
+      guest_id INTEGER REFERENCES guests(id) ON DELETE SET NULL,
+      message_type TEXT DEFAULT 'text',
+      message_text TEXT,
+      received_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      is_read INTEGER DEFAULT 0
+    );
+
     CREATE INDEX IF NOT EXISTS idx_customers_mobile ON customers(mobile);
     CREATE INDEX IF NOT EXISTS idx_events_date ON events(event_date);
     CREATE INDEX IF NOT EXISTS idx_events_customer ON events(customer_id);

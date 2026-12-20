@@ -85,6 +85,35 @@ router.get('/', (req, res) => {
   res.json({ success: true, reminders });
 });
 
+// GET /api/reminders/incoming-replies - List incoming WhatsApp text replies from guests
+router.get('/incoming-replies', (req, res) => {
+  const db = getDb();
+  try {
+    const replies = db.prepare(`
+      SELECT im.*, g.full_name as matched_guest_name
+      FROM incoming_messages im
+      LEFT JOIN guests g ON im.guest_id = g.id
+      ORDER BY im.received_at DESC, im.id DESC
+      LIMIT 200
+    `).all();
+    const unreadCount = db.prepare(`SELECT COUNT(*) as count FROM incoming_messages WHERE is_read = 0`).get()?.count || 0;
+    res.json({ success: true, replies, unreadCount });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/reminders/incoming-replies/mark-read - Mark all guest replies as read
+router.post('/incoming-replies/mark-read', (req, res) => {
+  const db = getDb();
+  try {
+    db.prepare(`UPDATE incoming_messages SET is_read = 1 WHERE is_read = 0`).run();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/reminders/batch-queue - Fetch items for Batch Sender runner
 router.get('/batch-queue', (req, res) => {
   const db = getDb();

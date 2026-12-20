@@ -199,6 +199,7 @@ function navigateToSection(sectionId) {
     reminders: 'Event Reminders Center',
     templates: 'WhatsApp Message Templates',
     history: 'Message Dispatch History',
+    replies: 'Guest WhatsApp Replies',
     reports: 'Reports & Business Analytics',
     settings: 'System & WhatsApp Settings'
   };
@@ -223,6 +224,7 @@ function navigateToSection(sectionId) {
     case 'reminders': loadReminders(); break;
     case 'templates': loadTemplates(); break;
     case 'history': loadMessageHistory(); break;
+    case 'replies': loadGuestReplies(); break;
     case 'reports': loadReports(); break;
     case 'settings': loadSettings(); break;
   }
@@ -2257,6 +2259,56 @@ function openMetaBillingQuickAccess() {
       card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, 150);
+}
+
+async function loadGuestReplies() {
+  const tbody = document.getElementById('guestRepliesTableBody');
+  try {
+    const res = await fetch('/api/reminders/incoming-replies');
+    const data = await res.json();
+    if (!data.success) return;
+
+    const badge = document.getElementById('sidebarRepliesUnreadBadge');
+    if (badge) {
+      if (data.unreadCount > 0) {
+        badge.textContent = data.unreadCount;
+        badge.classList.remove('d-none');
+      } else {
+        badge.classList.add('d-none');
+      }
+    }
+
+    if (!tbody) return;
+    if (!data.replies || data.replies.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No guest replies received yet.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.replies.map(r => `
+      <tr class="${r.is_read ? '' : 'table-success'}">
+        <td class="small text-nowrap">${escapeHtml(r.received_at || '')}</td>
+        <td class="fw-semibold">${escapeHtml(r.matched_guest_name || r.sender_name || 'Guest')}</td>
+        <td><code>${escapeHtml(r.sender_phone || '')}</code></td>
+        <td>${escapeHtml(r.message_text || '')}</td>
+        <td>${r.is_read ? '<span class="badge bg-secondary-subtle text-secondary">Read</span>' : '<span class="badge bg-success">New</span>'}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">Failed to load replies.</td></tr>`;
+  }
+}
+
+async function markAllRepliesRead() {
+  try {
+    const res = await fetch('/api/reminders/incoming-replies/mark-read', { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      await loadGuestReplies();
+      showToast('All guest replies marked as read.', 'success');
+    }
+  } catch (err) {
+    showToast('Failed to mark replies as read.', 'error');
+  }
 }
 
 async function renderUpiQrCode(upiId, payeeName) {

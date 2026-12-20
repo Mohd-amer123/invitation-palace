@@ -277,6 +277,59 @@ function processWebhookPayload(body) {
         }
       }
     }
+
+    // Handle incoming guest replies
+    const incomingMessages = value?.messages;
+    const contacts = value?.contacts || [];
+    if (incomingMessages && Array.isArray(incomingMessages)) {
+      const insertReply = db.prepare(`
+        INSERT OR IGNORE INTO incoming_messages (
+          provider_message_id, sender_phone, sender_name, guest_id, message_type, message_text, received_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `);
+
+      for (const msg of incomingMessages) {
+        const msgId = msg.id || ('IN_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+        const rawFrom = String(msg.from || '').replace(/\D/g, '');
+        if (!rawFrom) continue;
+
+        const contactMatch = contacts.find(c => String(c.wa_id || '').replace(/\D/g, '') === rawFrom) || contacts[0];
+        const profileName = contactMatch?.profile?.name || '';
+
+        const last10 = rawFrom.length >= 10 ? rawFrom.slice(-10) : rawFrom;
+        const guest = db.prepare(`
+          SELECT id, full_name FROM guests
+          WHERE mobile LIKE ?
+          ORDER BY id DESC LIMIT 1
+        `).get(`%${last10}`);
+
+        const msgType = msg.type || 'text';
+        let msgText = '';
+        if (msgType === 'text') {
+          msgText = msg.text?.body || '';
+        } else if (msgType === 'button') {
+          msgText = msg.button?.text || msg.button?.payload || '[Button Reply]';
+        } else if (msgType === 'interactive') {
+          msgText = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '[Interactive Reply]';
+        } else {
+          msgText = `[${msgType} message]`;
+        }
+
+        const receivedAt = msg.timestamp
+          ? new Date(Number(msg.timestamp) * 1000).toISOString().replace('T', ' ').slice(0, 19)
+          : new Date().toISOString().replace('T', ' ').slice(0, 19);
+
+        insertReply.run(
+          msgId,
+          '+' + rawFrom,
+          guest?.full_name || profileName || 'Guest',
+          guest?.id || null,
+          msgType,
+          msgText,
+          receivedAt
+        );
+      }
+    }
     return { success: true };
   } catch (err) {
     console.error('[WhatsApp Service] Error processing webhook payload:', err);

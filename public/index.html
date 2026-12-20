@@ -87,6 +87,13 @@
           </a>
         </li>
         <li class="nav-item">
+          <a href="#replies" class="nav-link" data-section="replies">
+            <i class="fa-solid fa-inbox text-success"></i>
+            <span>Guest Replies</span>
+            <span class="badge bg-success ms-auto d-none" id="sidebarRepliesUnreadBadge">0</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a href="#reports" class="nav-link" data-section="reports">
             <i class="fa-solid fa-chart-column"></i>
             <span>Reports & Exports</span>
@@ -1347,6 +1354,30 @@
         </section>
 
         
+
+        <!-- ==========================================
+             7B. GUEST REPLIES INBOX SECTION
+             ========================================== -->
+        <section id="section-replies" class="view-section">
+          <div class="palace-card">
+            <div class="palace-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <h3 class="palace-card-title mb-0"><i class="fa-solid fa-inbox text-success"></i> Guest WhatsApp Replies</h3>
+              <div class="d-flex gap-2">
+                <button class="btn btn-palace-outline btn-sm" onclick="loadGuestReplies()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+                <button class="btn btn-success btn-sm" onclick="markAllRepliesRead()"><i class="fa-solid fa-check-double"></i> Mark All Read</button>
+              </div>
+            </div>
+            <div class="palace-card-body">
+              <div class="alert alert-info py-2 px-3 small mb-3"><i class="fa-solid fa-circle-info me-1"></i> Incoming WhatsApp text replies from guests appear here automatically when your Meta Webhook URL is connected.</div>
+              <div class="table-responsive">
+                <table class="table palace-table">
+                  <thead><tr><th>Received At</th><th>Guest / Sender</th><th>WhatsApp Number</th><th>Message Reply</th><th>Status</th></tr></thead>
+                  <tbody id="guestRepliesTableBody"><tr><td colspan="5" class="text-center text-muted py-4">Loading guest replies...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <!-- ==========================================
              8. REPORTS SECTION
