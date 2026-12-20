@@ -44,6 +44,13 @@ function getDb() {
       db.exec('PRAGMA foreign_keys = ON;');
       console.log('[Database] Connected via Turso libSQL cloud sync (permanent storage).');
 
+      // libSQL embedded-replica sync does not support explicit BEGIN/ROLLBACK via exec()
+      db.transaction = function (fn) {
+        return function (...args) {
+          return fn(...args);
+        };
+      };
+
       // Keep local embedded replica synced with Turso Cloud
       setInterval(() => {
         try {
