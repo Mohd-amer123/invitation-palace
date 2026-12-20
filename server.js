@@ -68,8 +68,8 @@ app.use('/api/reminders', reminderRoutes);
 app.use('/api/templates', templateRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingRoutes);
-app.use('/api/whatsapp', whatsappAccountRoutes);
 app.use('/api/whatsapp/webhook', webhookRoutes);
+app.use('/api/whatsapp', whatsappAccountRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
