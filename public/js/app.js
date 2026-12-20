@@ -593,26 +593,6 @@ async function loadEvents() {
           </span>
         </td>
         <td>
-          ${e.whatsapp_status === 'CONNECTED' ? `
-            <div class="d-flex align-items-center gap-1.5">
-              <span class="host-connected-capsule" title="Host WhatsApp is Connected & Active">
-                <i class="fa-solid fa-circle-check text-success"></i>
-                <span>${e.whatsapp_sender_phone ? '+' + e.whatsapp_sender_phone : 'Linked'}</span>
-              </span>
-              <button class="btn btn-sm btn-share-link-circle" onclick="event.stopPropagation(); openShareClientLinkModal(${e.id})" title="View QR / Share Link with Host">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i>
-              </button>
-            </div>
-          ` : `
-            <button class="btn btn-link-host-pill shadow-sm"
-                    onclick="event.stopPropagation(); openShareClientLinkModal(${e.id})"
-                    title="Open WhatsApp pairing QR code & share link for ${escapeHtml(e.host_name)}">
-              <i class="fa-brands fa-whatsapp"></i>
-              <span>Link Host</span>
-            </button>
-          `}
-        </td>
-        <td>
           ${e.status === 'Active' ? `
             <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill fw-semibold">
               <span class="status-dot status-dot-active me-1"></span> Active
@@ -1229,12 +1209,7 @@ function renderGuestEventCards(events) {
         </button>
 
         <div class="d-flex gap-2">
-          <button class="btn btn-sm btn-outline-success flex-grow-1 rounded-pill fw-semibold shadow-sm py-1.5"
-                  onclick="event.stopPropagation(); openShareClientLinkModal(${e.id})"
-                  title="Host WhatsApp Link">
-            <i class="fa-brands fa-whatsapp text-success me-1"></i> Host Link
-          </button>
-          <button class="btn btn-sm btn-outline-warning rounded-pill fw-semibold shadow-sm px-2.5 py-1.5"
+          <button class="btn btn-sm btn-outline-warning flex-grow-1 rounded-pill fw-semibold shadow-sm px-2.5 py-1.5"
                   onclick="event.stopPropagation(); dispatchEventRemindersNow(${e.id}, '${escapeHtml(e.event_name)}')"
                   title="Send all reminders for this event now">
             <i class="fa-solid fa-paper-plane me-1"></i> Send Now
@@ -3669,13 +3644,6 @@ function renderCustomerHub(data) {
         <td><strong>${e.event_date}</strong> at ${e.event_time}</td>
         <td>${escapeHtml(e.venue_name || '-')}</td>
         <td><span class="badge bg-info-subtle text-info border">${e.total_guests || 0} Guest(s)</span></td>
-        <td>
-          <button class="btn btn-link-host-pill shadow-sm"
-                  onclick="event.stopPropagation(); openShareClientLinkModal(${e.id})"
-                  title="Generate unique WhatsApp login link for this host">
-            <i class="fa-brands fa-whatsapp"></i> Link Host
-          </button>
-        </td>
         <td><span class="badge ${e.status === 'Active' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-muted'}">${e.status}</span></td>
         <td>
           <div class="d-flex gap-1">
