@@ -30,20 +30,50 @@ function getDb() {
 
   let db = null;
 
-  try {
-    const Database = require('better-sqlite3');
-    db = new Database(DB_PATH);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    console.log('[Database] Connected via better-sqlite3.');
-  } catch (err) {
+  const tursoUrl = (process.env.TURSO_DATABASE_URL || '').trim();
+  const tursoToken = (process.env.TURSO_AUTH_TOKEN || '').trim();
+
+  if (tursoUrl && tursoToken) {
     try {
-      const { DatabaseSync } = require('node:sqlite');
-      db = new DatabaseSync(DB_PATH);
+      const LibsqlDatabase = require('libsql');
+      db = new LibsqlDatabase(DB_PATH, {
+        syncUrl: tursoUrl,
+        authToken: tursoToken
+      });
+      db.sync();
       db.exec('PRAGMA foreign_keys = ON;');
-      console.log('[Database] Connected via Node built-in node:sqlite.');
-    } catch (builtinErr) {
-      throw new Error('No SQLite driver available. Please run "npm install" to install better-sqlite3.');
+      console.log('[Database] Connected via Turso libSQL cloud sync (permanent storage).');
+
+      // Keep local embedded replica synced with Turso Cloud
+      setInterval(() => {
+        try {
+          db.sync();
+        } catch (syncErr) {
+          console.warn('[Database] Periodic Turso sync warning:', syncErr.message);
+        }
+      }, 60000).unref();
+    } catch (tursoErr) {
+      console.error('[Database] Turso libSQL connection failed, falling back to local SQLite:', tursoErr.message);
+      db = null;
+    }
+  }
+
+  if (!db) {
+    try {
+      const Database = require('better-sqlite3');
+      db = new Database(DB_PATH);
+      db.pragma('journal_mode = WAL');
+      db.pragma('foreign_keys = ON');
+      console.log('[Database] Connected via better-sqlite3.');
+    } catch (err) {
+      try {
+        const { DatabaseSync } = require('node:sqlite');
+        db = new DatabaseSync(DB_PATH);
+        db.exec('PRAGMA foreign_keys = ON;');
+        console.log('[Database] Connected via Node built-in node:sqlite.');
+      } catch (builtinErr) {
+        throw new Error('No SQLite driver available. Please run "npm install" to install better-sqlite3.');
+      }
     }
   }
 
