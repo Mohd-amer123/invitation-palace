@@ -2167,6 +2167,10 @@ async function loadSettings() {
     document.getElementById('set_meta_api_version').value = s.meta_api_version || 'v21.0';
     document.getElementById('set_meta_api_enabled').checked = s.meta_api_enabled === '1';
 
+    if (document.getElementById('newAdminUsername') && currentUser?.username) {
+      document.getElementById('newAdminUsername').value = currentUser.username;
+    }
+
     // Meta Prepaid Balance & UPI QR Scanner
     if (document.getElementById('set_upi_id')) {
       document.getElementById('set_upi_id').value = s.upi_id || '';
@@ -2386,6 +2390,31 @@ document.getElementById('whatsappSettingsForm')?.addEventListener('submit', asyn
     }
   } catch (err) {
     showToast('Failed to save WhatsApp settings: ' + err.message, 'error');
+  }
+});
+
+// Change Username
+document.getElementById('changeUsernameForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const new_username = document.getElementById('newAdminUsername').value.trim();
+  const current_password = document.getElementById('currPasswordForUsername').value;
+
+  try {
+    const res = await fetch('/api/auth/change-username', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_username, current_password })
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (currentUser) currentUser.username = data.username;
+      document.getElementById('currPasswordForUsername').value = '';
+      showToast(data.message || 'Username updated successfully!', 'success');
+    } else {
+      showToast(data.error || 'Failed to update username.', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to update username: ' + err.message, 'error');
   }
 });
 

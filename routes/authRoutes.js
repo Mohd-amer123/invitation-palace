@@ -106,4 +106,45 @@ router.post('/change-password', (req, res) => {
   res.json({ success: true, message: 'Password updated successfully.' });
 });
 
+// POST /api/auth/change-username
+router.post('/change-username', (req, res) => {
+  if (!req.session || !req.session.user) {
+    return res.status(401).json({ success: false, error: 'Not authenticated.' });
+  }
+
+  const newUsername = String(req.body?.new_username || '').trim();
+  const currentPassword = req.body?.current_password;
+
+  if (!newUsername || !currentPassword) {
+    return res.status(400).json({ success: false, error: 'New username and current password are required.' });
+  }
+
+  if (newUsername.length < 3 || /\s/.test(newUsername)) {
+    return res.status(400).json({ success: false, error: 'Username must be at least 3 characters with no spaces.' });
+  }
+
+  const db = getDb();
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.user.id);
+
+  if (!user || !verifyPassword(currentPassword, user.password_hash)) {
+    return res.status(400).json({ success: false, error: 'Current password is incorrect.' });
+  }
+
+  const existing = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(newUsername, user.id);
+  if (existing) {
+    return res.status(400).json({ success: false, error: 'That username is already taken.' });
+  }
+
+  const oldUsername = user.username;
+  db.prepare('UPDATE users SET username = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(newUsername, user.id);
+  req.session.user.username = newUsername;
+
+  db.prepare(`
+    INSERT INTO system_logs (level, action, details, ip)
+    VALUES ('INFO', 'Username Changed', ?, ?)
+  `).run(`Username changed from ${oldUsername} to ${newUsername}`, req.ip);
+
+  res.json({ success: true, username: newUsername, message: 'Username updated successfully.' });
+});
+
 module.exports = router;
