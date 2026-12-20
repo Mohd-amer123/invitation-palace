@@ -337,10 +337,43 @@ function processWebhookPayload(body) {
   }
 }
 
+/**
+ * Ensure the configured WhatsApp Business Account (WABA) is subscribed to this app's webhook
+ * so live incoming guest replies are forwarded to /api/whatsapp/webhook.
+ */
+async function subscribeWabaToWebhook() {
+  const config = getMetaConfig();
+  if (!config.isMetaActive || !config.wabaId || !config.accessToken) {
+    return { success: false, skipped: true, error: 'Meta WABA ID or Access Token not configured.' };
+  }
+
+  try {
+    const url = `https://graph.facebook.com/${config.apiVersion}/${config.wabaId}/subscribed_apps`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${config.accessToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      return {
+        success: false,
+        error: data?.error?.message || `HTTP ${response.status}`
+      };
+    }
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
 module.exports = {
   generateWaLink,
   getMetaConfig,
   buildReminderTemplateParams,
   sendViaMetaCloudApi,
-  processWebhookPayload
+  processWebhookPayload,
+  subscribeWabaToWebhook
 };

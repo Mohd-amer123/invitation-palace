@@ -2279,6 +2279,9 @@ async function loadGuestReplies() {
     }
 
     if (!tbody) return;
+    if (data.webhookError && data.webhookSubscribed === false) {
+      showToast('Webhook subscription note: ' + data.webhookError, 'error');
+    }
     if (!data.replies || data.replies.length === 0) {
       tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No guest replies received yet.</td></tr>`;
       return;

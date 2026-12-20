@@ -7,7 +7,7 @@ const express = require('express');
 const router = express.Router();
 const { getDb } = require('../config/db');
 const { requireAuth } = require('../middlewares/auth');
-const { generateWaLink, sendViaMetaCloudApi, getMetaConfig, buildReminderTemplateParams } = require('../services/whatsappService');
+const { generateWaLink, sendViaMetaCloudApi, getMetaConfig, buildReminderTemplateParams, subscribeWabaToWebhook } = require('../services/whatsappService');
 const { renderTemplate } = require('../services/templateEngine');
 const {
   initializeWhatsAppSession,
@@ -86,9 +86,10 @@ router.get('/', (req, res) => {
 });
 
 // GET /api/reminders/incoming-replies - List incoming WhatsApp text replies from guests
-router.get('/incoming-replies', (req, res) => {
+router.get('/incoming-replies', async (req, res) => {
   const db = getDb();
   try {
+    const subStatus = await subscribeWabaToWebhook();
     const replies = db.prepare(`
       SELECT im.*, g.full_name as matched_guest_name
       FROM incoming_messages im
@@ -97,7 +98,7 @@ router.get('/incoming-replies', (req, res) => {
       LIMIT 200
     `).all();
     const unreadCount = db.prepare(`SELECT COUNT(*) as count FROM incoming_messages WHERE is_read = 0`).get()?.count || 0;
-    res.json({ success: true, replies, unreadCount });
+    res.json({ success: true, replies, unreadCount, webhookSubscribed: subStatus.success, webhookError: subStatus.error || null });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
