@@ -2252,13 +2252,10 @@ async function refreshNavbarMetaBalance() {
 }
 
 function openMetaBillingQuickAccess() {
-  navigateToSection('settings');
-  setTimeout(() => {
-    const card = document.getElementById('metaPrepaidBillingCard');
-    if (card) {
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, 150);
+  const modalEl = document.getElementById('metaBillingModal');
+  if (modalEl) {
+    new bootstrap.Modal(modalEl).show();
+  }
 }
 
 async function loadGuestReplies() {

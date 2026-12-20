@@ -1615,25 +1615,6 @@
                 </div>
               </div>
 
-              <!-- Meta Prepaid Balance, UPI QR Scanner & Billing -->
-              <div class="palace-card" id="metaPrepaidBillingCard">
-                <div class="palace-card-header">
-                  <h3 class="palace-card-title"><i class="fa-solid fa-qrcode text-primary"></i> Meta Prepaid Recharge &amp; Billing</h3>
-                </div>
-                <div class="palace-card-body">
-                  <!-- Official Meta Billing & Payments Redirect -->
-                  <div class="p-3 rounded border bg-light">
-                    <h6 class="fw-bold text-dark mb-1"><i class="fa-brands fa-meta text-primary me-1"></i> Official Meta Billing &amp; Payments</h6>
-                    <p class="text-muted small mb-2">
-                      To add funds directly to your Meta WhatsApp Business Account or manage your payment card, open Meta's official Billing &amp; Payments portal:
-                    </p>
-                    <a href="https://business.facebook.com/billing_hub/accounts" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm w-100">
-                      <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Open Meta Official Billing &amp; Payments
-                    </a>
-                  </div>
-                </div>
-              </div>
-
               <!-- Database Backup & Restore -->
               <div class="palace-card">
                 <div class="palace-card-header">
@@ -1678,6 +1659,32 @@
   <!-- ==============================================================
        MODALS
        ============================================================== -->
+
+  <!-- Modal: Meta Official Billing & Recharge -->
+  <div class="modal fade" id="metaBillingModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-brands fa-meta text-primary me-2"></i> Meta Recharge &amp; Official Billing</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="p-3 rounded border bg-light">
+            <h6 class="fw-bold text-dark mb-1"><i class="fa-brands fa-meta text-primary me-1"></i> Official Meta Billing &amp; Payments</h6>
+            <p class="text-muted small mb-3">
+              To add funds directly to your Meta WhatsApp Business Account or manage your payment card, open Meta's official Billing &amp; Payments portal:
+            </p>
+            <a href="https://business.facebook.com/billing_hub/accounts" target="_blank" rel="noopener noreferrer" class="btn btn-primary w-100">
+              <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Open Meta Official Billing &amp; Payments
+            </a>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Add / Edit Customer -->
   <div class="modal fade" id="customerModal" tabindex="-1">
