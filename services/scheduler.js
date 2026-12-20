@@ -252,6 +252,7 @@ async function runAutomatedBatchQueue() {
 
   const metaConfig = getMetaConfig();
   const isMetaActive = metaConfig.isMetaActive;
+  const effectiveBatchLimit = isMetaActive ? 500 : batchLimit;
 
   // Check Cooldown status (only needed for Baileys unofficial Web sessions)
   if (!isMetaActive && Date.now() < cooldownUntilTimestamp) {
@@ -305,7 +306,7 @@ async function runAutomatedBatchQueue() {
     if (!seenGuestEvents.has(key)) {
       seenGuestEvents.add(key);
       pendingBatch.push(item);
-      if (pendingBatch.length >= batchLimit) break;
+      if (pendingBatch.length >= effectiveBatchLimit) break;
     } else {
       // Obsolete redundant stage for same guest: mark skipped
       db.prepare(`
