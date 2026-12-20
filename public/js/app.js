@@ -3647,9 +3647,6 @@ function renderCustomerHub(data) {
         <td><span class="badge ${e.status === 'Active' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-muted'}">${e.status}</span></td>
         <td>
           <div class="d-flex gap-1">
-            <button class="btn btn-action-icon text-primary" onclick="openBatchDispatchModal(${e.id})" title="Batch Dispatch Reminders for this event">
-              <i class="fa-solid fa-rocket"></i>
-            </button>
             <button class="btn btn-action-icon text-secondary" onclick="openEditEventModal(${e.id})" title="Edit / Reschedule">
               <i class="fa-solid fa-pen-to-square"></i>
             </button>

@@ -322,11 +322,6 @@
               <h3 class="palace-card-title text-warning-emphasis">
                 <i class="fa-solid fa-bell text-warning"></i> Reminders Ready for Dispatch (Today)
               </h3>
-              <div class="d-flex gap-2">
-                <button class="btn btn-sm btn-success fw-bold text-white shadow-sm" onclick="openBatchDispatchModal()">
-                  <i class="fa-solid fa-rocket me-1"></i> Send All in Batch
-                </button>
-              </div>
             </div>
             <div class="palace-card-body p-0">
               <div class="table-responsive">
@@ -970,9 +965,6 @@
                 <button class="btn btn-sm btn-palace px-3 py-1.5 rounded-pill shadow-sm" id="btnEventWsAddGuest" onclick="openAddGuestForCurrentEvent()">
                   <i class="fa-solid fa-user-plus me-1"></i> + Add Guest
                 </button>
-                <button class="btn btn-sm btn-batch-runner px-3 py-1.5 rounded-pill shadow-sm" id="btnEventWsDispatch" onclick="dispatchCurrentEventReminders()">
-                  <i class="fa-solid fa-bolt text-warning me-1"></i> Batch Dispatch
-                </button>
               </div>
             </div>
 
@@ -1116,9 +1108,6 @@
                 <div class="text-muted small">Automatic 7-Day, 3-Day & 1-Day schedules with 100% Free WhatsApp dispatch.</div>
               </div>
               <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-sm btn-batch-runner px-3 py-2 shadow-sm rounded-pill" onclick="openBatchDispatchModal()">
-                  <i class="fa-solid fa-rocket me-1"></i> Start Batch Sending
-                </button>
                 <button class="btn btn-sm btn-outline-danger px-3 py-2 rounded-pill" onclick="clearFailedSkippedReminders()" title="Clear Skipped or Failed Reminders">
                   <i class="fa-solid fa-trash-can me-1"></i> Clear Skipped
                 </button>
