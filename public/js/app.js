@@ -50,8 +50,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupNavigation();
   setupClock();
   setupEventListeners();
+  await refreshNavbarMetaBalance();
   checkWhatsAppConnectionStatus();
-  refreshNavbarMetaBalance();
 
   // Load initial view based on URL hash
   const initialSection = window.location.hash.replace('#', '') || 'dashboard';
@@ -2980,6 +2980,11 @@ async function checkWhatsAppConnectionStatus() {
 
 // Open Multi-WhatsApp Accounts Modal
 async function openWhatsAppLinkModal() {
+  if (isMetaCloudApiActive) {
+    applyMetaConnectedUiState();
+    showToast('Meta WhatsApp Cloud API is permanently connected and active!', 'success');
+    return;
+  }
   const modalEl = document.getElementById('whatsappLinkModal');
   const modal = new bootstrap.Modal(modalEl);
   modal.show();
