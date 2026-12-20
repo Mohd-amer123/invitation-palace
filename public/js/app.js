@@ -629,9 +629,6 @@ async function loadEvents() {
         </td>
         <td class="text-end pe-3">
           <div class="d-inline-flex align-items-center gap-1">
-            <button class="btn btn-action-icon text-primary" onclick="openEventGuestList(${e.id})" title="Guest Roster (${e.total_guests || 0} Guests)">
-              <i class="fa-solid fa-users"></i>
-            </button>
             <button class="btn btn-action-icon text-warning-emphasis" onclick="dispatchEventRemindersNow(${e.id}, '${escapeHtml(e.event_name)}')" title="Send Scheduled Reminders Now">
               <i class="fa-solid fa-paper-plane"></i>
             </button>
