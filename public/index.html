@@ -1656,6 +1656,32 @@
        MODALS
        ============================================================== -->
 
+  <!-- Modal: Luxury Logout Confirmation -->
+  <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 18px;">
+        <div class="modal-header border-0 text-white justify-content-center py-4" style="background: linear-gradient(135deg, #6b1724 0%, #480e17 100%);">
+          <div class="text-center">
+            <div class="mx-auto mb-2 d-flex align-items-center justify-content-center rounded-circle" style="width: 56px; height: 56px; background: rgba(212, 175, 55, 0.2); border: 2px solid #d4af37;">
+              <i class="fa-solid fa-right-from-bracket fs-4" style="color: #f3d27a;"></i>
+            </div>
+            <h5 class="modal-title fw-bold mb-0 text-white">Sign Out</h5>
+          </div>
+        </div>
+        <div class="modal-body text-center px-4 py-4">
+          <p class="text-dark fw-semibold mb-1">Leaving THE INVITATION PALACE?</p>
+          <p class="text-muted small mb-0">Your scheduled reminders and Meta Cloud API will keep running safely in the background.</p>
+        </div>
+        <div class="modal-footer border-0 justify-content-center gap-2 pb-4 pt-0 px-4">
+          <button type="button" class="btn btn-light border rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Stay</button>
+          <button type="button" class="btn btn-palace rounded-pill px-4 fw-semibold" id="btnConfirmLogoutAction" onclick="confirmLogout()">
+            <i class="fa-solid fa-power-off me-1"></i> Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Meta Official Billing & Recharge -->
   <div class="modal fade" id="metaBillingModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">

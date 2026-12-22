@@ -134,13 +134,23 @@ async function verifyAuthentication() {
   }
 }
 
-async function handleLogout() {
-  if (confirm('Are you sure you want to sign out of THE INVITATION PALACE?')) {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } catch (e) {}
-    window.location.href = '/login.html';
+function handleLogout() {
+  const modalEl = document.getElementById('logoutConfirmModal');
+  if (modalEl) {
+    new bootstrap.Modal(modalEl).show();
   }
+}
+
+async function confirmLogout() {
+  const btn = document.getElementById('btnConfirmLogoutAction');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Signing out...';
+  }
+  try {
+    await fetch('/api/auth/logout', { method: 'POST' });
+  } catch (e) {}
+  window.location.href = '/login.html';
 }
 
 function setupNavigation() {
