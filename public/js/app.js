@@ -1790,40 +1790,33 @@ function renderReminderEventCards() {
   grid.innerHTML = Array.from(eventMap.values()).map(ev => {
     const stats = getStageStatusSummary(ev.items);
     const pct = stats.total > 0 ? Math.round((stats.sent / stats.total) * 100) : 0;
-    const stages = [...new Set(ev.items.map(i => i.reminder_stage))];
 
     return `
       <div class="col-md-6 col-xl-4">
-        <div class="card h-100 border shadow-sm" style="cursor: pointer; border-radius: 14px; transition: transform 0.15s;" onclick="openReminderEventStages('${ev.event_id}')">
-          <div class="card-body p-3 d-flex flex-column justify-content-between">
+        <div class="card h-100 border shadow-sm" style="cursor: pointer; border-radius: 16px;" onclick="openReminderEventStages('${ev.event_id}')">
+          <div class="card-body p-4 d-flex flex-column justify-content-between gap-3">
             <div>
-              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                <span class="badge bg-palace-gold text-dark font-monospace">${escapeHtml(ev.event_category || 'Event')}</span>
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <span class="badge bg-palace-gold text-dark">${escapeHtml(ev.event_category || 'Event')}</span>
                 <span class="badge border ${stats.badgeClass}">${stats.label}</span>
               </div>
               <h5 class="fw-bold text-dark mb-1">${escapeHtml(ev.event_name)}</h5>
-              <div class="small text-muted mb-2">
-                <i class="fa-solid fa-crown text-warning me-1"></i> ${escapeHtml(ev.host_name || '-')}
-                &bull; <i class="fa-regular fa-calendar ms-1 me-1"></i> ${formatDate(ev.event_date)}
-              </div>
-              <div class="d-flex flex-wrap gap-1 mb-3">
-                ${stages.map(st => `<span class="badge bg-light text-dark border" style="font-size: 11px;">${escapeHtml(st)}</span>`).join('')}
+              <div class="small text-muted">
+                ${escapeHtml(ev.host_name || '-')} &bull; ${formatDate(ev.event_date)}
               </div>
             </div>
 
             <div>
               <div class="d-flex justify-content-between align-items-center small mb-1">
-                <span class="fw-semibold text-dark">${stats.sent} / ${stats.total} Reminders Sent</span>
+                <span class="fw-semibold text-dark">${stats.sent} / ${stats.total} Sent</span>
                 <span class="text-muted">${pct}%</span>
               </div>
-              <div class="progress mb-2" style="height: 7px;">
+              <div class="progress mb-2" style="height: 6px;">
                 <div class="progress-bar bg-success" style="width: ${pct}%;"></div>
               </div>
-              <div class="d-flex flex-wrap gap-2 small">
-                ${stats.scheduled > 0 ? `<span class="badge bg-info-subtle text-info border">Scheduled: ${stats.scheduled}</span>` : ''}
-                ${stats.failed > 0 ? `<span class="badge bg-danger-subtle text-danger border">Failed: ${stats.failed}</span>` : ''}
-                ${stats.nw > 0 ? `<span class="badge bg-secondary-subtle text-secondary border">N/W: ${stats.nw}</span>` : ''}
-                <span class="ms-auto text-primary fw-semibold">View Stages <i class="fa-solid fa-chevron-right ms-1"></i></span>
+              <div class="d-flex justify-content-between align-items-center small text-muted">
+                <span>${stats.nw > 0 ? `N/W: ${stats.nw}` : ''}${stats.nw > 0 && stats.failed > 0 ? ' &bull; ' : ''}${stats.failed > 0 ? `Failed: ${stats.failed}` : ''}</span>
+                <span class="text-primary fw-semibold">Open <i class="fa-solid fa-chevron-right ms-1"></i></span>
               </div>
             </div>
           </div>
@@ -1835,11 +1828,21 @@ function renderReminderEventCards() {
 
 function openReminderEventStages(eventId) {
   selectedReminderEventId = String(eventId);
+  const panel = document.getElementById('reminderStageNumbersPanel');
+  if (panel) {
+    panel.classList.add('d-none');
+    panel.innerHTML = '';
+  }
   renderReminderStagesForEvent(selectedReminderEventId);
 }
 
 function backToReminderEventCards() {
   selectedReminderEventId = null;
+  const panel = document.getElementById('reminderStageNumbersPanel');
+  if (panel) {
+    panel.classList.add('d-none');
+    panel.innerHTML = '';
+  }
   const eventSelect = document.getElementById('reminderEventFilter');
   if (eventSelect && eventSelect.value) {
     eventSelect.value = '';
@@ -1849,9 +1852,73 @@ function backToReminderEventCards() {
   renderReminderEventCards();
 }
 
-function toggleReminderStageDetails(stageKey) {
-  const el = document.getElementById(`stageDetails_${stageKey}`);
-  if (el) el.classList.toggle('d-none');
+let cachedReminderStages = [];
+
+function showReminderStageNumbers(stageIdx) {
+  const st = cachedReminderStages[stageIdx];
+  const panel = document.getElementById('reminderStageNumbersPanel');
+  if (!st || !panel) return;
+
+  panel.classList.remove('d-none');
+  panel.innerHTML = `
+    <div class="card border shadow-sm" style="border-radius: 16px; overflow: hidden;">
+      <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center">
+        <div class="fw-bold text-dark">${escapeHtml(st.reminder_stage)} &mdash; Guest Numbers (${st.items.length})</div>
+        <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="document.getElementById('reminderStageNumbersPanel').classList.add('d-none')">
+          Close
+        </button>
+      </div>
+      <div class="table-responsive">
+        <table class="table palace-table mb-0">
+          <thead>
+            <tr>
+              <th>Guest &amp; Phone</th>
+              <th>Status</th>
+              <th>Action</th>
+              <th>Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${st.items.map(r => `
+              <tr>
+                <td>
+                  <strong>${escapeHtml(r.guest_name)}</strong>
+                  <div><code>${r.guest_phone}</code></div>
+                </td>
+                <td>
+                  ${getStatusBadge(r.status)}
+                  ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
+                </td>
+                <td>
+                  <button class="btn btn-sm btn-palace" onclick="openDispatchModal(${r.id})">
+                    <i class="fa-brands fa-whatsapp"></i> Preview &amp; Send
+                  </button>
+                </td>
+                <td>
+                  <div class="d-flex gap-1">
+                    ${r.status !== 'Sent' && r.status !== 'Delivered' && r.status !== 'Cancelled' ? `
+                      <button class="btn btn-action-icon text-danger" onclick="cancelReminder(${r.id})" title="Cancel Reminder">
+                        <i class="fa-solid fa-xmark"></i>
+                      </button>
+                    ` : ''}
+                    ${r.status === 'Failed' ? `
+                      <button class="btn btn-action-icon text-warning" onclick="retryReminder(${r.id})" title="Retry Reminder">
+                        <i class="fa-solid fa-rotate-right"></i>
+                      </button>
+                    ` : ''}
+                    <button class="btn btn-action-icon text-danger" onclick="deleteReminderPermanently(${r.id})" title="Delete Reminder Permanently">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 function renderReminderStagesForEvent(eventId) {
@@ -1873,11 +1940,9 @@ function renderReminderStagesForEvent(eventId) {
   const first = eventItems[0];
   const overall = getStageStatusSummary(eventItems);
   document.getElementById('remSelectedEventTitle').textContent = first.event_name || 'Event';
-  document.getElementById('remSelectedEventMeta').textContent = `Host: ${first.host_name || '-'} • Event Date: ${formatDate(first.event_date)} at ${first.event_time || ''}`;
+  document.getElementById('remSelectedEventMeta').textContent = `${first.host_name || '-'} • ${formatDate(first.event_date)}`;
   document.getElementById('remSelectedEventSummaryBadges').innerHTML = `
     <span class="badge bg-success-subtle text-success border px-3 py-2">${overall.sent} / ${overall.total} Sent</span>
-    ${overall.failed > 0 ? `<span class="badge bg-danger-subtle text-danger border px-3 py-2">Failed: ${overall.failed}</span>` : ''}
-    ${overall.nw > 0 ? `<span class="badge bg-secondary-subtle text-secondary border px-3 py-2">N/W: ${overall.nw}</span>` : ''}
   `;
 
   // Group by stage_days + reminder_stage
@@ -1886,7 +1951,6 @@ function renderReminderStagesForEvent(eventId) {
     const key = `${r.stage_days}_${r.reminder_stage}`;
     if (!stageMap.has(key)) {
       stageMap.set(key, {
-        key: key.replace(/[^a-zA-Z0-9_-]/g, '_'),
         stage_days: Number(r.stage_days) || 0,
         reminder_stage: r.reminder_stage,
         scheduled_date: r.scheduled_date,
@@ -1897,93 +1961,39 @@ function renderReminderStagesForEvent(eventId) {
     stageMap.get(key).items.push(r);
   }
 
-  const stagesSorted = Array.from(stageMap.values()).sort((a, b) => b.stage_days - a.stage_days);
+  cachedReminderStages = Array.from(stageMap.values()).sort((a, b) => b.stage_days - a.stage_days);
 
-  container.innerHTML = stagesSorted.map((st, idx) => {
+  container.innerHTML = cachedReminderStages.map((st, idx) => {
     const s = getStageStatusSummary(st.items);
     const pct = s.total > 0 ? Math.round((s.sent / s.total) * 100) : 0;
 
     return `
-      <div class="card border shadow-sm" style="border-radius: 14px; overflow: hidden;">
-        <div class="card-header bg-white py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-          <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge bg-palace-gold text-dark fw-bold">${escapeHtml(st.reminder_stage)}</span>
-              <span class="badge border ${s.badgeClass}">${s.label}</span>
-            </div>
-            <div class="small text-muted">
-              <i class="fa-regular fa-calendar me-1"></i> Scheduled: <strong>${formatDate(st.scheduled_date)}</strong> at <strong>${st.scheduled_time}</strong>
-            </div>
-          </div>
-
-          <div class="d-flex flex-wrap align-items-center gap-3">
-            <div class="text-end">
-              <div class="fw-bold text-dark">${s.sent} / ${s.total} Sent <span class="text-muted small">(${pct}%)</span></div>
+      <div class="col-md-6 col-xl-4">
+        <div class="card h-100 border shadow-sm" style="cursor: pointer; border-radius: 16px;" onclick="showReminderStageNumbers(${idx})">
+          <div class="card-body p-4 d-flex flex-column justify-content-between gap-3">
+            <div>
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <span class="badge bg-palace-gold text-dark fw-bold">${escapeHtml(st.reminder_stage)}</span>
+                <span class="badge border ${s.badgeClass}">${s.label}</span>
+              </div>
               <div class="small text-muted">
-                ${s.scheduled > 0 ? `Scheduled: <strong>${s.scheduled}</strong> &bull; ` : ''}
-                Failed: <strong class="text-danger">${s.failed}</strong> &bull;
-                N/W: <strong>${s.nw}</strong>
+                <i class="fa-regular fa-calendar me-1"></i> ${formatDate(st.scheduled_date)} &bull; ${st.scheduled_time}
               </div>
             </div>
-            <button class="btn btn-sm btn-palace-outline rounded-pill px-3" onclick="toggleReminderStageDetails('${st.key}')">
-              <i class="fa-solid fa-list me-1"></i> Numbers (${s.total})
-            </button>
-          </div>
-        </div>
 
-        <div id="stageDetails_${st.key}" class="${idx === 0 && stagesSorted.length === 1 ? '' : 'd-none'}">
-          <div class="table-responsive">
-            <table class="table palace-table mb-0">
-              <thead>
-                <tr>
-                  <th>Guest & Phone</th>
-                  <th>Scheduled Date</th>
-                  <th>Status</th>
-                  <th>WhatsApp Action</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${st.items.map(r => `
-                  <tr>
-                    <td>
-                      <strong>${escapeHtml(r.guest_name)}</strong>
-                      <div><code>${r.guest_phone}</code></div>
-                    </td>
-                    <td>
-                      <strong>${formatDate(r.scheduled_date)}</strong>
-                      <div class="small text-muted">${r.scheduled_time}</div>
-                    </td>
-                    <td>
-                      ${getStatusBadge(r.status)}
-                      ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
-                    </td>
-                    <td>
-                      <button class="btn btn-sm btn-palace" onclick="openDispatchModal(${r.id})">
-                        <i class="fa-brands fa-whatsapp"></i> Preview & Send
-                      </button>
-                    </td>
-                    <td>
-                      <div class="d-flex gap-1">
-                        ${r.status !== 'Sent' && r.status !== 'Delivered' && r.status !== 'Cancelled' ? `
-                          <button class="btn btn-action-icon text-danger" onclick="cancelReminder(${r.id})" title="Cancel Reminder">
-                            <i class="fa-solid fa-xmark"></i>
-                          </button>
-                        ` : ''}
-                        ${r.status === 'Failed' ? `
-                          <button class="btn btn-action-icon text-warning" onclick="retryReminder(${r.id})" title="Retry Reminder">
-                            <i class="fa-solid fa-rotate-right"></i>
-                          </button>
-                        ` : ''}
-                        <button class="btn btn-action-icon text-danger" onclick="deleteReminderPermanently(${r.id})" title="Delete Reminder Permanently">
-                          <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+            <div>
+              <div class="d-flex justify-content-between align-items-center small mb-1">
+                <span class="fw-bold text-dark">${s.sent} / ${s.total} Sent</span>
+                <span class="text-muted">${pct}%</span>
+              </div>
+              <div class="progress mb-2" style="height: 6px;">
+                <div class="progress-bar bg-success" style="width: ${pct}%;"></div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center small text-muted">
+                <span>${s.nw > 0 ? `N/W: ${s.nw}` : ''}${s.nw > 0 && s.failed > 0 ? ' &bull; ' : ''}${s.failed > 0 ? `Failed: ${s.failed}` : ''}</span>
+                <span class="text-primary fw-semibold">View Numbers <i class="fa-solid fa-chevron-right ms-1"></i></span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
