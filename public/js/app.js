@@ -330,7 +330,10 @@ async function loadDashboard() {
           </td>
           <td><span class="badge bg-light text-dark border">${r.reminder_stage}</span></td>
           <td>${formatDate(r.scheduled_date)} ${r.scheduled_time}</td>
-          <td>${getStatusBadge(r.status)}</td>
+          <td>
+          ${getStatusBadge(r.status)}
+          ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
+        </td>
         </tr>
       `).join('');
     }
@@ -347,7 +350,10 @@ async function loadDashboard() {
           <td><code>${r.guest_phone}</code></td>
           <td>${escapeHtml(r.event_name)} (${escapeHtml(r.host_name)})</td>
           <td><span class="badge bg-warning-subtle text-warning-emphasis">${r.reminder_stage}</span></td>
-          <td>${getStatusBadge(r.status)}</td>
+          <td>
+          ${getStatusBadge(r.status)}
+          ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
+        </td>
           <td>
             <button class="btn btn-sm btn-palace" onclick="openDispatchModal(${r.id})">
               <i class="fa-brands fa-whatsapp text-white"></i> Send WhatsApp
@@ -968,7 +974,10 @@ async function viewEventDetails(id) {
           <td>${escapeHtml(r.guest_name)}</td>
           <td><span class="badge bg-light text-dark border">${r.reminder_stage}</span></td>
           <td>${formatDate(r.scheduled_date)} ${r.scheduled_time}</td>
-          <td>${getStatusBadge(r.status)}</td>
+          <td>
+          ${getStatusBadge(r.status)}
+          ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
+        </td>
           <td>
             <button class="btn btn-sm btn-palace" onclick="openDispatchModal(${r.id})">
               <i class="fa-brands fa-whatsapp"></i> Dispatch
@@ -1717,7 +1726,10 @@ async function loadReminders() {
           <strong>${formatDate(r.scheduled_date)}</strong>
           <div class="small text-muted">${r.scheduled_time}</div>
         </td>
-        <td>${getStatusBadge(r.status)}</td>
+        <td>
+          ${getStatusBadge(r.status)}
+          ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
+        </td>
         <td>
           <button class="btn btn-sm btn-palace" onclick="openDispatchModal(${r.id})">
             <i class="fa-brands fa-whatsapp"></i> Preview & Send
@@ -1896,6 +1908,27 @@ async function retryReminder(id) {
     if (data.success) {
       showToast('Reminder reset to Ready to Send.', 'success');
       loadReminders();
+    }
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  }
+}
+
+async function retryAllFailedReminders() {
+  const eventId = document.getElementById('reminderEventFilter')?.value || null;
+  try {
+    const res = await fetch('/api/reminders/retry-all-failed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: eventId || null })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(data.message, data.count > 0 ? 'success' : 'dark');
+      loadReminders();
+      if (typeof loadDashboard === 'function') loadDashboard();
+    } else {
+      showToast(data.error || 'Failed to retry reminders.', 'error');
     }
   } catch (err) {
     showToast('Error: ' + err.message, 'error');

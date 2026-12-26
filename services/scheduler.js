@@ -414,8 +414,8 @@ async function runAutomatedBatchQueue() {
         console.error(`[Auto-Dispatcher] [Failed] Delivery failed to ${item.guest_phone}:`, sendResult.error);
       }
 
-      // Safe pause between messages (short throttle for Meta API, 3.5s human-paced for Baileys)
-      await new Promise(r => setTimeout(r, isMetaActive ? 250 : 3500));
+      // Safe pause between messages (450ms for Meta API to avoid throughput limits, 3.5s human-paced for Baileys)
+      await new Promise(r => setTimeout(r, isMetaActive ? 450 : 3500));
     }
 
     lastBatchStats.lastRunAt = new Date().toISOString();

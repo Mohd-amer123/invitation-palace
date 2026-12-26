@@ -165,26 +165,50 @@ async function sendViaMetaCloudApi({ toPhone, messageText, templateName = null, 
       };
     }
 
-    // Use global fetch (built into modern Node.js)
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${config.accessToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
+    const retryableCodes = new Set([130429, 131048, 131056, 80007, 2, 1]);
+    const maxAttempts = 3;
+    let data = null;
+    let response = null;
 
-    const data = await response.json();
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${config.accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
 
-    if (!response.ok) {
-      const errMsg = data?.error?.message || `Meta API HTTP ${response.status}`;
-      return {
-        success: false,
-        mode: 'meta_cloud_api',
-        error: errMsg,
-        code: data?.error?.code
-      };
+        data = await response.json();
+
+        if (response.ok) {
+          break;
+        }
+
+        const errCode = data?.error?.code;
+        const isRetryable = response.status === 429 || response.status >= 500 || retryableCodes.has(errCode);
+        if (isRetryable && attempt < maxAttempts) {
+          await new Promise(r => setTimeout(r, attempt * 1500));
+          continue;
+        }
+
+        const errDetail = data?.error?.error_data?.details || data?.error?.message || `Meta API HTTP ${response.status}`;
+        const errMsg = errCode ? `[#${errCode}] ${errDetail}` : errDetail;
+        return {
+          success: false,
+          mode: 'meta_cloud_api',
+          error: errMsg,
+          code: errCode
+        };
+      } catch (fetchErr) {
+        if (attempt < maxAttempts) {
+          await new Promise(r => setTimeout(r, attempt * 1500));
+          continue;
+        }
+        throw fetchErr;
+      }
     }
 
     const messageId = data?.messages?.[0]?.id;

@@ -639,6 +639,44 @@ router.post('/:id/cancel', (req, res) => {
   res.json({ success: true, message: 'Reminder cancelled successfully.' });
 });
 
+// POST /api/reminders/retry-all-failed - Re-queue all Failed reminders for dispatch
+router.post('/retry-all-failed', (req, res) => {
+  const db = getDb();
+  const eventId = req.body?.eventId ? parseInt(req.body.eventId, 10) : null;
+
+  try {
+    const result = eventId
+      ? db.prepare(`
+          UPDATE reminders
+          SET status = 'Ready to Send',
+              failure_reason = NULL,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE status = 'Failed' AND event_id = ?
+        `).run(eventId)
+      : db.prepare(`
+          UPDATE reminders
+          SET status = 'Ready to Send',
+              failure_reason = NULL,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE status = 'Failed'
+        `).run();
+
+    if (result.changes > 0) {
+      runAutomatedBatchQueue().catch(() => {});
+    }
+
+    res.json({
+      success: true,
+      count: result.changes,
+      message: result.changes > 0
+        ? `Re-queued ${result.changes} failed reminder(s) for automatic dispatch.`
+        : 'No failed reminders found to retry.'
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // POST /api/reminders/:id/retry - Reset failed reminder
 router.post('/:id/retry', (req, res) => {
   const db = getDb();
