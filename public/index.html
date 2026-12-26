@@ -1161,24 +1161,28 @@
                 </div>
               </div>
 
-              <!-- Reminders Table -->
-              <div class="table-responsive">
-                <table class="table palace-table">
-                  <thead>
-                    <tr>
-                      <th>Guest & Phone</th>
-                      <th>Event & Host</th>
-                      <th>Stage</th>
-                      <th>Scheduled Date</th>
-                      <th>Status</th>
-                      <th>Free WhatsApp Action</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="remindersTableBody">
-                    <tr><td colspan="7" class="text-center text-muted py-4">Loading reminders...</td></tr>
-                  </tbody>
-                </table>
+              <!-- 1. Event Cards Grid View -->
+              <div id="remindersEventCardsView">
+                <div class="row g-3" id="remindersEventCardsGrid">
+                  <div class="col-12 text-center text-muted py-5">Loading event reminder cards...</div>
+                </div>
+              </div>
+
+              <!-- 2. Selected Event Reminder Stages View -->
+              <div id="remindersEventStagesView" class="d-none">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 p-3 rounded border bg-light">
+                  <div class="d-flex align-items-center gap-3">
+                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="backToReminderEventCards()">
+                      <i class="fa-solid fa-arrow-left me-1"></i> All Events
+                    </button>
+                    <div>
+                      <h5 class="fw-bold text-dark mb-0" id="remSelectedEventTitle">Event Name</h5>
+                      <div class="small text-muted" id="remSelectedEventMeta">Host &bull; Date</div>
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2" id="remSelectedEventSummaryBadges"></div>
+                </div>
+                <div id="remindersStageSectionsContainer" class="d-flex flex-column gap-3"></div>
               </div>
             </div>
           </div>

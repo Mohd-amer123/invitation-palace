@@ -1691,11 +1691,47 @@ async function handleConfirmImport() {
 /* ==============================================================
    6. REMINDERS VIEW & 100% FREE WHATSAPP DISPATCH
    ============================================================== */
+let selectedReminderEventId = null;
+let cachedRemindersList = [];
+
+function getSentCount(list) {
+  return list.filter(r => ['Sent', 'Delivered', 'Read'].includes(r.status)).length;
+}
+
+function getStageStatusSummary(list) {
+  const total = list.length;
+  const sent = getSentCount(list);
+  const failed = list.filter(r => r.status === 'Failed').length;
+  const nw = list.filter(r => r.status === 'N/W').length;
+  const scheduled = list.filter(r => ['Scheduled', 'Ready to Send', 'Pending', 'Awaiting WhatsApp'].includes(r.status)).length;
+
+  let badgeClass = 'bg-info-subtle text-info border-info-subtle';
+  let label = 'Scheduled';
+  if (total > 0 && sent + nw === total && sent > 0) {
+    badgeClass = 'bg-success-subtle text-success border-success-subtle';
+    label = 'Completed';
+  } else if (failed > 0 && sent === 0 && scheduled === 0) {
+    badgeClass = 'bg-danger-subtle text-danger border-danger-subtle';
+    label = 'Failed';
+  } else if (sent > 0 && (failed > 0 || scheduled > 0)) {
+    badgeClass = 'bg-warning-subtle text-warning-emphasis border-warning-subtle';
+    label = 'Partially Sent';
+  } else if (sent > 0) {
+    badgeClass = 'bg-success-subtle text-success border-success-subtle';
+    label = 'Sent';
+  }
+  return { total, sent, failed, nw, scheduled, badgeClass, label };
+}
+
 async function loadReminders() {
   const status = document.getElementById('reminderStatusFilter').value;
   const eventId = document.getElementById('reminderEventFilter').value;
   const stage = document.getElementById('reminderStageFilter').value;
   const search = document.getElementById('reminderSearchInput').value;
+
+  if (eventId) {
+    selectedReminderEventId = String(eventId);
+  }
 
   try {
     const url = new URL('/api/reminders', window.location.origin);
@@ -1708,59 +1744,251 @@ async function loadReminders() {
     const data = await res.json();
 
     await populateEventSelect('reminderEventFilter', eventId);
+    cachedRemindersList = data.reminders || [];
 
-    const tbody = document.getElementById('remindersTableBody');
-    if (!data.reminders || data.reminders.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No reminder records found matching filters.</td></tr>`;
-      return;
+    if (selectedReminderEventId) {
+      renderReminderStagesForEvent(selectedReminderEventId);
+    } else {
+      renderReminderEventCards();
     }
-
-    tbody.innerHTML = data.reminders.map(r => `
-      <tr>
-        <td>
-          <strong>${escapeHtml(r.guest_name)}</strong>
-          <div><code>${r.guest_phone}</code></div>
-        </td>
-        <td>
-          <div><strong>${escapeHtml(r.event_name)}</strong></div>
-          <small class="text-muted"><i class="fa-solid fa-crown text-warning me-1"></i> Host: ${escapeHtml(r.host_name)}</small>
-        </td>
-        <td><span class="badge bg-light text-dark border">${r.reminder_stage}</span></td>
-        <td>
-          <strong>${formatDate(r.scheduled_date)}</strong>
-          <div class="small text-muted">${r.scheduled_time}</div>
-        </td>
-        <td>
-          ${getStatusBadge(r.status)}
-          ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
-        </td>
-        <td>
-          <button class="btn btn-sm btn-palace" onclick="openDispatchModal(${r.id})">
-            <i class="fa-brands fa-whatsapp"></i> Preview & Send
-          </button>
-        </td>
-        <td>
-          <div class="d-flex gap-1">
-            ${r.status !== 'Sent' && r.status !== 'Delivered' && r.status !== 'Cancelled' ? `
-              <button class="btn btn-action-icon text-danger" onclick="cancelReminder(${r.id})" title="Cancel Reminder">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
-            ` : ''}
-            ${r.status === 'Failed' ? `
-              <button class="btn btn-action-icon text-warning" onclick="retryReminder(${r.id})" title="Retry Reminder">
-                <i class="fa-solid fa-rotate-right"></i>
-              </button>
-            ` : ''}
-            <button class="btn btn-action-icon text-danger" onclick="deleteReminderPermanently(${r.id})" title="Delete Reminder Permanently">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
-          </div>
-        </td>
-      </tr>
-    `).join('');
   } catch (err) {
     console.error('Error loading reminders:', err);
   }
+}
+
+function renderReminderEventCards() {
+  const cardsView = document.getElementById('remindersEventCardsView');
+  const stagesView = document.getElementById('remindersEventStagesView');
+  const grid = document.getElementById('remindersEventCardsGrid');
+  if (!cardsView || !stagesView || !grid) return;
+
+  cardsView.classList.remove('d-none');
+  stagesView.classList.add('d-none');
+
+  if (!cachedRemindersList.length) {
+    grid.innerHTML = `<div class="col-12 text-center text-muted py-5">No reminder records found matching filters.</div>`;
+    return;
+  }
+
+  const eventMap = new Map();
+  for (const r of cachedRemindersList) {
+    const key = String(r.event_id);
+    if (!eventMap.has(key)) {
+      eventMap.set(key, {
+        event_id: r.event_id,
+        event_name: r.event_name,
+        host_name: r.host_name,
+        event_category: r.event_category,
+        event_date: r.event_date,
+        event_time: r.event_time,
+        items: []
+      });
+    }
+    eventMap.get(key).items.push(r);
+  }
+
+  grid.innerHTML = Array.from(eventMap.values()).map(ev => {
+    const stats = getStageStatusSummary(ev.items);
+    const pct = stats.total > 0 ? Math.round((stats.sent / stats.total) * 100) : 0;
+    const stages = [...new Set(ev.items.map(i => i.reminder_stage))];
+
+    return `
+      <div class="col-md-6 col-xl-4">
+        <div class="card h-100 border shadow-sm" style="cursor: pointer; border-radius: 14px; transition: transform 0.15s;" onclick="openReminderEventStages('${ev.event_id}')">
+          <div class="card-body p-3 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="badge bg-palace-gold text-dark font-monospace">${escapeHtml(ev.event_category || 'Event')}</span>
+                <span class="badge border ${stats.badgeClass}">${stats.label}</span>
+              </div>
+              <h5 class="fw-bold text-dark mb-1">${escapeHtml(ev.event_name)}</h5>
+              <div class="small text-muted mb-2">
+                <i class="fa-solid fa-crown text-warning me-1"></i> ${escapeHtml(ev.host_name || '-')}
+                &bull; <i class="fa-regular fa-calendar ms-1 me-1"></i> ${formatDate(ev.event_date)}
+              </div>
+              <div class="d-flex flex-wrap gap-1 mb-3">
+                ${stages.map(st => `<span class="badge bg-light text-dark border" style="font-size: 11px;">${escapeHtml(st)}</span>`).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="d-flex justify-content-between align-items-center small mb-1">
+                <span class="fw-semibold text-dark">${stats.sent} / ${stats.total} Reminders Sent</span>
+                <span class="text-muted">${pct}%</span>
+              </div>
+              <div class="progress mb-2" style="height: 7px;">
+                <div class="progress-bar bg-success" style="width: ${pct}%;"></div>
+              </div>
+              <div class="d-flex flex-wrap gap-2 small">
+                ${stats.scheduled > 0 ? `<span class="badge bg-info-subtle text-info border">Scheduled: ${stats.scheduled}</span>` : ''}
+                ${stats.failed > 0 ? `<span class="badge bg-danger-subtle text-danger border">Failed: ${stats.failed}</span>` : ''}
+                ${stats.nw > 0 ? `<span class="badge bg-secondary-subtle text-secondary border">N/W: ${stats.nw}</span>` : ''}
+                <span class="ms-auto text-primary fw-semibold">View Stages <i class="fa-solid fa-chevron-right ms-1"></i></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openReminderEventStages(eventId) {
+  selectedReminderEventId = String(eventId);
+  renderReminderStagesForEvent(selectedReminderEventId);
+}
+
+function backToReminderEventCards() {
+  selectedReminderEventId = null;
+  const eventSelect = document.getElementById('reminderEventFilter');
+  if (eventSelect && eventSelect.value) {
+    eventSelect.value = '';
+    loadReminders();
+    return;
+  }
+  renderReminderEventCards();
+}
+
+function toggleReminderStageDetails(stageKey) {
+  const el = document.getElementById(`stageDetails_${stageKey}`);
+  if (el) el.classList.toggle('d-none');
+}
+
+function renderReminderStagesForEvent(eventId) {
+  const cardsView = document.getElementById('remindersEventCardsView');
+  const stagesView = document.getElementById('remindersEventStagesView');
+  const container = document.getElementById('remindersStageSectionsContainer');
+  if (!cardsView || !stagesView || !container) return;
+
+  const eventItems = cachedRemindersList.filter(r => String(r.event_id) === String(eventId));
+  if (!eventItems.length) {
+    selectedReminderEventId = null;
+    renderReminderEventCards();
+    return;
+  }
+
+  cardsView.classList.add('d-none');
+  stagesView.classList.remove('d-none');
+
+  const first = eventItems[0];
+  const overall = getStageStatusSummary(eventItems);
+  document.getElementById('remSelectedEventTitle').textContent = first.event_name || 'Event';
+  document.getElementById('remSelectedEventMeta').textContent = `Host: ${first.host_name || '-'} • Event Date: ${formatDate(first.event_date)} at ${first.event_time || ''}`;
+  document.getElementById('remSelectedEventSummaryBadges').innerHTML = `
+    <span class="badge bg-success-subtle text-success border px-3 py-2">${overall.sent} / ${overall.total} Sent</span>
+    ${overall.failed > 0 ? `<span class="badge bg-danger-subtle text-danger border px-3 py-2">Failed: ${overall.failed}</span>` : ''}
+    ${overall.nw > 0 ? `<span class="badge bg-secondary-subtle text-secondary border px-3 py-2">N/W: ${overall.nw}</span>` : ''}
+  `;
+
+  // Group by stage_days + reminder_stage
+  const stageMap = new Map();
+  for (const r of eventItems) {
+    const key = `${r.stage_days}_${r.reminder_stage}`;
+    if (!stageMap.has(key)) {
+      stageMap.set(key, {
+        key: key.replace(/[^a-zA-Z0-9_-]/g, '_'),
+        stage_days: Number(r.stage_days) || 0,
+        reminder_stage: r.reminder_stage,
+        scheduled_date: r.scheduled_date,
+        scheduled_time: r.scheduled_time,
+        items: []
+      });
+    }
+    stageMap.get(key).items.push(r);
+  }
+
+  const stagesSorted = Array.from(stageMap.values()).sort((a, b) => b.stage_days - a.stage_days);
+
+  container.innerHTML = stagesSorted.map((st, idx) => {
+    const s = getStageStatusSummary(st.items);
+    const pct = s.total > 0 ? Math.round((s.sent / s.total) * 100) : 0;
+
+    return `
+      <div class="card border shadow-sm" style="border-radius: 14px; overflow: hidden;">
+        <div class="card-header bg-white py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-palace-gold text-dark fw-bold">${escapeHtml(st.reminder_stage)}</span>
+              <span class="badge border ${s.badgeClass}">${s.label}</span>
+            </div>
+            <div class="small text-muted">
+              <i class="fa-regular fa-calendar me-1"></i> Scheduled: <strong>${formatDate(st.scheduled_date)}</strong> at <strong>${st.scheduled_time}</strong>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="text-end">
+              <div class="fw-bold text-dark">${s.sent} / ${s.total} Sent <span class="text-muted small">(${pct}%)</span></div>
+              <div class="small text-muted">
+                ${s.scheduled > 0 ? `Scheduled: <strong>${s.scheduled}</strong> &bull; ` : ''}
+                Failed: <strong class="text-danger">${s.failed}</strong> &bull;
+                N/W: <strong>${s.nw}</strong>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-palace-outline rounded-pill px-3" onclick="toggleReminderStageDetails('${st.key}')">
+              <i class="fa-solid fa-list me-1"></i> Numbers (${s.total})
+            </button>
+          </div>
+        </div>
+
+        <div id="stageDetails_${st.key}" class="${idx === 0 && stagesSorted.length === 1 ? '' : 'd-none'}">
+          <div class="table-responsive">
+            <table class="table palace-table mb-0">
+              <thead>
+                <tr>
+                  <th>Guest & Phone</th>
+                  <th>Scheduled Date</th>
+                  <th>Status</th>
+                  <th>WhatsApp Action</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${st.items.map(r => `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(r.guest_name)}</strong>
+                      <div><code>${r.guest_phone}</code></div>
+                    </td>
+                    <td>
+                      <strong>${formatDate(r.scheduled_date)}</strong>
+                      <div class="small text-muted">${r.scheduled_time}</div>
+                    </td>
+                    <td>
+                      ${getStatusBadge(r.status)}
+                      ${r.status === 'Failed' && r.failure_reason ? `<div class="small text-danger mt-1" style="max-width: 240px; line-height: 1.25;">${escapeHtml(r.failure_reason)}</div>` : ''}
+                    </td>
+                    <td>
+                      <button class="btn btn-sm btn-palace" onclick="openDispatchModal(${r.id})">
+                        <i class="fa-brands fa-whatsapp"></i> Preview & Send
+                      </button>
+                    </td>
+                    <td>
+                      <div class="d-flex gap-1">
+                        ${r.status !== 'Sent' && r.status !== 'Delivered' && r.status !== 'Cancelled' ? `
+                          <button class="btn btn-action-icon text-danger" onclick="cancelReminder(${r.id})" title="Cancel Reminder">
+                            <i class="fa-solid fa-xmark"></i>
+                          </button>
+                        ` : ''}
+                        ${r.status === 'Failed' ? `
+                          <button class="btn btn-action-icon text-warning" onclick="retryReminder(${r.id})" title="Retry Reminder">
+                            <i class="fa-solid fa-rotate-right"></i>
+                          </button>
+                        ` : ''}
+                        <button class="btn btn-action-icon text-danger" onclick="deleteReminderPermanently(${r.id})" title="Delete Reminder Permanently">
+                          <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 async function openDispatchModal(reminderId) {
