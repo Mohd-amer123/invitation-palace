@@ -1872,6 +1872,7 @@ function showReminderStageNumbers(stageIdx) {
         <table class="table palace-table mb-0">
           <thead>
             <tr>
+              <th>#</th>
               <th>Guest &amp; Phone</th>
               <th>Status</th>
               <th>Action</th>
@@ -1879,8 +1880,9 @@ function showReminderStageNumbers(stageIdx) {
             </tr>
           </thead>
           <tbody>
-            ${st.items.map(r => `
+            ${st.items.map((r, i) => `
               <tr>
+                <td class="text-muted fw-semibold">${i + 1}</td>
                 <td>
                   <strong>${escapeHtml(r.guest_name)}</strong>
                   <div><code>${r.guest_phone}</code></div>
