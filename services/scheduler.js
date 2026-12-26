@@ -403,13 +403,16 @@ async function runAutomatedBatchQueue() {
         countSent++;
         console.log(`[Auto-Dispatcher] [Delivered via ${sendMethod}] Message sent to ${item.guest_phone} (${item.guest_name || 'Guest'}) for "${item.event_name}".`);
       } else {
+        const failStatus = sendResult.isNotOnWhatsApp
+          ? 'N/W'
+          : (isMetaActive ? 'Failed' : 'Ready to Send');
         db.prepare(`
           UPDATE reminders
           SET status = ?,
               failure_reason = ?,
               updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
-        `).run(isMetaActive ? 'Failed' : 'Ready to Send', sendResult.error || 'Dispatch failed', item.reminder_id);
+        `).run(failStatus, sendResult.error || 'Dispatch failed', item.reminder_id);
 
         console.error(`[Auto-Dispatcher] [Failed] Delivery failed to ${item.guest_phone}:`, sendResult.error);
       }

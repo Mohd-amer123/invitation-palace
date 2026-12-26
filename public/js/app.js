@@ -102,10 +102,14 @@ function getStatusBadge(status) {
     'Delivered': 'badge-delivered',
     'Read': 'badge-read',
     'Failed': 'badge-failed',
+    'N/W': 'badge-skipped',
     'Cancelled': 'badge-cancelled',
     'Skipped': 'badge-skipped'
   };
   const cls = map[status] || 'badge-scheduled';
+  if (status === 'N/W') {
+    return `<span class="badge-status ${cls}" title="Number not on WhatsApp">N/W</span>`;
+  }
   return `<span class="badge-status ${cls}">${status}</span>`;
 }
 

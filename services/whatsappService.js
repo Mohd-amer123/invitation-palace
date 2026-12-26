@@ -178,7 +178,8 @@ async function sendViaMetaCloudApi({ toPhone, messageText, templateName = null, 
             'Authorization': `Bearer ${config.accessToken}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(15000)
         });
 
         data = await response.json();
@@ -196,11 +197,13 @@ async function sendViaMetaCloudApi({ toPhone, messageText, templateName = null, 
 
         const errDetail = data?.error?.error_data?.details || data?.error?.message || `Meta API HTTP ${response.status}`;
         const errMsg = errCode ? `[#${errCode}] ${errDetail}` : errDetail;
+        const isNotOnWhatsApp = errCode === 131026 || /undeliverable|not a whatsapp|not registered/i.test(errDetail);
         return {
           success: false,
           mode: 'meta_cloud_api',
-          error: errMsg,
-          code: errCode
+          error: isNotOnWhatsApp ? 'Not on WhatsApp' : errMsg,
+          code: errCode,
+          isNotOnWhatsApp
         };
       } catch (fetchErr) {
         if (attempt < maxAttempts) {
@@ -267,9 +270,18 @@ function processWebhookPayload(body) {
         const status = st.status; // sent, delivered, read, failed
 
         if (msgId) {
-          const normalizedStatus = status.charAt(0).toUpperCase() + status.slice(1);
+          const errObj = st.errors?.[0];
+          const errCode = errObj?.code;
+          const rawReason = errObj?.error_data?.details || errObj?.message || errObj?.title || '';
+          const isNotOnWhatsApp = status === 'failed' && (
+            errCode === 131026 || /undeliverable|not a whatsapp|not registered/i.test(rawReason)
+          );
+
+          const normalizedStatus = isNotOnWhatsApp
+            ? 'N/W'
+            : status.charAt(0).toUpperCase() + status.slice(1);
           const failureReason = status === 'failed'
-            ? (st.errors?.[0]?.error_data?.details || st.errors?.[0]?.message || st.errors?.[0]?.title || 'Meta Cloud API delivery failed')
+            ? (isNotOnWhatsApp ? 'Not on WhatsApp' : (rawReason || 'Meta Cloud API delivery failed'))
             : null;
 
           db.prepare(`

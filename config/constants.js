@@ -14,8 +14,7 @@ const EVENT_CATEGORIES = [
   'Baby Shower',
   'Housewarming',
   'Religious Function',
-  'Corporate Event',
-  'Other'
+  'Corporate Event'
 ];
 
 const REMINDER_STATUSES = {
@@ -27,6 +26,7 @@ const REMINDER_STATUSES = {
   DELIVERED: 'Delivered',
   READ: 'Read',
   FAILED: 'Failed',
+  NOT_ON_WHATSAPP: 'N/W',
   CANCELLED: 'Cancelled',
   SKIPPED: 'Skipped'
 };

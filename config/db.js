@@ -460,6 +460,40 @@ THE INVITATION PALACE`;
     console.error('[Database] Event categories seed error:', e.message);
   }
 
+  // Normalize undeliverable (non-WhatsApp) failures to 'N/W' and re-queue transient 'fetch failed' reminders
+  try {
+    db.prepare(`
+      UPDATE reminders
+      SET status = 'N/W',
+          failure_reason = 'Not on WhatsApp',
+          updated_at = CURRENT_TIMESTAMP
+      WHERE status = 'Failed'
+        AND (failure_reason LIKE '%Undeliverable%' OR failure_reason LIKE '%131026%' OR failure_reason LIKE '%not a WhatsApp%')
+    `).run();
+
+    db.prepare(`
+      UPDATE message_history
+      SET status = 'N/W'
+      WHERE status = 'Failed'
+        AND reminder_id IN (SELECT id FROM reminders WHERE status = 'N/W')
+    `).run();
+
+    const requeued = db.prepare(`
+      UPDATE reminders
+      SET status = 'Ready to Send',
+          failure_reason = NULL,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE status = 'Failed'
+        AND (failure_reason LIKE '%fetch failed%' OR failure_reason LIKE '%timeout%' OR failure_reason LIKE '%ETIMEDOUT%' OR failure_reason LIKE '%ECONNRESET%')
+    `).run();
+
+    if (requeued.changes > 0) {
+      console.log(`[Database] Re-queued ${requeued.changes} transient failed reminder(s) for automatic retry.`);
+    }
+  } catch (e) {
+    console.error('[Database] Reminder status normalization error:', e.message);
+  }
+
   console.log('[Database] SQLite initialized successfully at:', DB_PATH);
 }
 
