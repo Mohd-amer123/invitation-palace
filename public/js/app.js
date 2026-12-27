@@ -1894,23 +1894,27 @@ function backToReminderEventCards() {
 
 let cachedReminderStages = [];
 
-function exportFailedNwCsv(items, fileNamePrefix) {
-  const badItems = (items || []).filter(r => r.status === 'Failed' || r.status === 'N/W');
-  if (!badItems.length) {
-    showToast('No Failed or N/W numbers found to export.', 'dark');
+function exportStageReportCsv(items, fileNamePrefix, onlyFailedOrNw = false) {
+  const rowsToExport = onlyFailedOrNw
+    ? (items || []).filter(r => r.status === 'Failed' || r.status === 'N/W')
+    : (items || []);
+
+  if (!rowsToExport.length) {
+    showToast(onlyFailedOrNw ? 'No Failed or N/W numbers found to export.' : 'No numbers found to export.', 'dark');
     return;
   }
 
   const headers = ['S.No', 'Guest Name', 'Mobile Number', 'Stage', 'Status', 'Reason'];
   const csvRows = [headers.join(',')];
-  badItems.forEach((r, idx) => {
+  rowsToExport.forEach((r, idx) => {
+    const reason = r.failure_reason || (r.status === 'N/W' ? 'Not on WhatsApp' : '');
     const row = [
       idx + 1,
       `"${String(r.guest_name || 'Guest').replace(/"/g, '""')}"`,
       `"${String(r.guest_phone || '').replace(/"/g, '""')}"`,
       `"${String(r.reminder_stage || '').replace(/"/g, '""')}"`,
       `"${String(r.status || '').replace(/"/g, '""')}"`,
-      `"${String(r.failure_reason || (r.status === 'N/W' ? 'Not on WhatsApp' : '')).replace(/"/g, '""')}"`
+      `"${String(reason).replace(/"/g, '""')}"`
     ];
     csvRows.push(row.join(','));
   });
@@ -1918,7 +1922,7 @@ function exportFailedNwCsv(items, fileNamePrefix) {
   const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = `${fileNamePrefix}_Failed_NW.csv`;
+  link.download = onlyFailedOrNw ? `${fileNamePrefix}_Failed_NW.csv` : `${fileNamePrefix}_All_Report.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
 }
@@ -1929,15 +1933,19 @@ function showReminderStageNumbers(stageIdx) {
   if (!st || !panel) return;
 
   const badCount = st.items.filter(r => r.status === 'Failed' || r.status === 'N/W').length;
+  const safePrefix = escapeHtml(st.reminder_stage).replace(/[^a-zA-Z0-9_-]/g, '_');
 
   panel.classList.remove('d-none');
   panel.innerHTML = `
     <div class="card border shadow-sm" style="border-radius: 16px; overflow: hidden;">
       <div class="card-header bg-white py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="fw-bold text-dark">${escapeHtml(st.reminder_stage)} &mdash; Guest Numbers (${st.items.length})</div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-sm btn-palace-outline rounded-pill px-3" onclick="exportStageReportCsv(cachedReminderStages[${stageIdx}].items, '${safePrefix}', false)">
+            <i class="fa-solid fa-file-csv me-1"></i> Download All (${st.items.length})
+          </button>
           ${badCount > 0 ? `
-            <button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="exportFailedNwCsv(cachedReminderStages[${stageIdx}].items, '${escapeHtml(st.reminder_stage).replace(/[^a-zA-Z0-9_-]/g, '_')}')">
+            <button class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="exportStageReportCsv(cachedReminderStages[${stageIdx}].items, '${safePrefix}', true)">
               <i class="fa-solid fa-file-csv me-1"></i> Download Failed / N/W (${badCount})
             </button>
           ` : ''}
