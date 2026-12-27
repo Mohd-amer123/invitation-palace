@@ -1826,14 +1826,37 @@ function renderReminderEventCards() {
   }).join('');
 }
 
+let autoRefreshRemindersTimer = null;
+
+function startAutoRefreshWhileSending() {
+  if (autoRefreshRemindersTimer) clearInterval(autoRefreshRemindersTimer);
+  let checks = 0;
+  autoRefreshRemindersTimer = setInterval(async () => {
+    checks++;
+    try {
+      const stRes = await fetch('/api/reminders/auto-runner-status');
+      const stData = await stRes.json();
+      await loadReminders();
+      if (!stData.isAutoBatchActive || checks >= 25) {
+        clearInterval(autoRefreshRemindersTimer);
+        autoRefreshRemindersTimer = null;
+      }
+    } catch (_) {
+      clearInterval(autoRefreshRemindersTimer);
+      autoRefreshRemindersTimer = null;
+    }
+  }, 3000);
+}
+
 async function syncAndSendEventReminders(eventId) {
   try {
-    showToast('Syncing all event guests & queuing due reminders...', 'dark');
+    showToast('Syncing all event guests & sending in background...', 'dark');
     const res = await fetch(`/api/reminders/sync-event/${eventId}`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast(data.message, 'success');
       await loadReminders();
+      if (data.queued > 0) startAutoRefreshWhileSending();
       if (typeof loadDashboard === 'function') loadDashboard();
     } else {
       showToast(data.error || 'Sync failed.', 'error');
@@ -2228,6 +2251,7 @@ async function retryAllFailedReminders() {
     if (data.success) {
       showToast(data.message, data.count > 0 ? 'success' : 'dark');
       loadReminders();
+      if (data.count > 0) startAutoRefreshWhileSending();
       if (typeof loadDashboard === 'function') loadDashboard();
     } else {
       showToast(data.error || 'Failed to retry reminders.', 'error');
