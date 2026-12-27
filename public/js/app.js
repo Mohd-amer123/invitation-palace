@@ -1826,6 +1826,23 @@ function renderReminderEventCards() {
   }).join('');
 }
 
+async function syncAndSendEventReminders(eventId) {
+  try {
+    showToast('Syncing all event guests & queuing due reminders...', 'dark');
+    const res = await fetch(`/api/reminders/sync-event/${eventId}`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      showToast(data.message, 'success');
+      await loadReminders();
+      if (typeof loadDashboard === 'function') loadDashboard();
+    } else {
+      showToast(data.error || 'Sync failed.', 'error');
+    }
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+  }
+}
+
 function openReminderEventStages(eventId) {
   selectedReminderEventId = String(eventId);
   const panel = document.getElementById('reminderStageNumbersPanel');
@@ -1983,6 +2000,9 @@ function renderReminderStagesForEvent(eventId) {
   document.getElementById('remSelectedEventMeta').textContent = `${first.host_name || '-'} • ${formatDate(first.event_date)}`;
   document.getElementById('remSelectedEventSummaryBadges').innerHTML = `
     <span class="badge bg-success-subtle text-success border px-3 py-2">${overall.sent} / ${overall.total} Sent</span>
+    <button class="btn btn-sm btn-palace rounded-pill px-3" onclick="syncAndSendEventReminders('${eventId}')">
+      <i class="fa-solid fa-rotate me-1"></i> Sync &amp; Send Missing
+    </button>
   `;
 
   // Group by stage_days + reminder_stage

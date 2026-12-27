@@ -17,6 +17,7 @@ const {
   logoutWhatsApp
 } = require('../services/baileysService');
 const { getAutoRunnerStatus, runAutomatedBatchQueue } = require('../services/scheduler');
+const { generateRemindersForEvent } = require('../services/reminderService');
 
 router.use(requireAuth);
 
@@ -719,6 +720,58 @@ router.post('/trigger-auto-batch', async (req, res) => {
   try {
     await runAutomatedBatchQueue();
     res.json({ success: true, message: 'Automated batch dispatch cycle executed.' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/reminders/sync-event/:eventId - Generate missing reminders for all event guests & send due/missed ones
+router.post('/sync-event/:eventId', async (req, res) => {
+  const db = getDb();
+  const eventId = parseInt(req.params.eventId, 10);
+
+  try {
+    const event = db.prepare('SELECT * FROM events WHERE id = ?').get(eventId);
+    if (!event) return res.status(404).json({ success: false, error: 'Event not found.' });
+
+    // 1. Ensure reminder rows exist for all consenting guests in this event
+    const genRes = generateRemindersForEvent(eventId);
+
+    const defaultTimezone = db.prepare(`SELECT value FROM settings WHERE key = 'default_timezone'`).get()?.value || 'Asia/Kolkata';
+    const now = new Date();
+    const currentDate = new Intl.DateTimeFormat('en-CA', { timeZone: defaultTimezone }).format(now);
+    const currentTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: defaultTimezone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(now);
+
+    // 2. Re-queue any due or recently-missed (Skipped/Failed) reminders for this active event
+    // Never touches Sent, Delivered, Read, N/W, or Cancelled rows
+    const requeueRes = db.prepare(`
+      UPDATE reminders
+      SET status = 'Ready to Send',
+          failure_reason = NULL,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE event_id = ?
+        AND status IN ('Scheduled', 'Failed', 'Skipped')
+        AND (
+          scheduled_date < ?
+          OR (scheduled_date = ? AND scheduled_time <= ?)
+        )
+    `).run(eventId, currentDate, currentDate, currentTime);
+
+    if (requeueRes.changes > 0) {
+      runAutomatedBatchQueue().catch(() => {});
+    }
+
+    res.json({
+      success: true,
+      created: genRes.count || 0,
+      queued: requeueRes.changes || 0,
+      message: `Synced ${genRes.count || 0} missing reminder(s) and queued ${requeueRes.changes || 0} due reminder(s) for dispatch.`
+    });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
